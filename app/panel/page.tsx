@@ -8,6 +8,8 @@ import { asegurarDatosDemo } from "@/lib/demo";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Panel GSSO" };
 
+const TOP_EECC = 15;
+
 const dia = (offset = 0) => {
   const d = new Date(Date.now() - new Date().getTimezoneOffset() * 60000 + offset * 86400000);
   return d.toISOString().slice(0, 10);
@@ -19,6 +21,7 @@ export default async function Panel({ searchParams }: { searchParams: Record<str
   if (!f.desde && !f.hasta) { f.desde = dia(-29); f.hasta = dia(0); }
   const [st, lista, op, hoy] = await Promise.all([estadisticas(f), listarRits(f), opcionesFiltro(), estadisticas({ ...f, desde: dia(0), hasta: dia(0) })]);
   const maxRf = Math.max(1, ...st.rf.map((r) => r.n));
+  const maxEecc = Math.max(1, ...st.porEecc.map((e) => e.n));
   const pctNo = st.actividades ? Math.round((st.noPreparadas / st.actividades) * 100) : 0;
 
   const kpis = [
@@ -27,14 +30,14 @@ export default async function Panel({ searchParams }: { searchParams: Record<str
     { k: "Actividades registradas", v: st.actividades },
     { k: "Actividades no preparadas", v: `${st.noPreparadas}`, sub: `${pctNo}% del total`, alerta: st.noPreparadas > 0 },
     { k: "Personas en RIT", v: st.asistentes },
-    { k: "EE.CC. con RIT", v: st.eecc },
+    { k: "EECC con RIT", v: st.eecc },
   ];
 
   return (
     <Shell
       eyebrow="Gerencia de Seguridad y Salud Ocupacional"
       title="Panel de seguimiento RIT"
-      actions={<a href={`/api/export?${qs(f)}`} className="btn bg-white text-naranjo hover:bg-naranjo-claro">Exportar Excel</a>}
+      actions={<div className="flex flex-wrap gap-2"><Link href="/configuracion" className="btn bg-white/15 text-white ring-1 ring-white/60 hover:bg-white/25">Configurar listas</Link><a href={`/api/export?${qs(f)}`} className="btn bg-white text-naranjo hover:bg-naranjo-claro">Exportar Excel</a></div>}
     >
       <form className="card mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-[150px_150px_110px_1fr_1fr_1fr_auto]" method="get">
         <label><span className="label">Desde</span><input type="date" name="desde" defaultValue={f.desde} className="input" /></label>
@@ -45,7 +48,7 @@ export default async function Panel({ searchParams }: { searchParams: Record<str
         <label><span className="label">Gerencia</span>
           <select name="gerencia" defaultValue={f.gerencia ?? ""} className="input"><option value="">Todas</option>{op.gerencias.map((g) => <option key={g}>{g}</option>)}</select>
         </label>
-        <label><span className="label">EE.CC.</span>
+        <label><span className="label">EECC</span>
           <select name="eecc" defaultValue={f.eecc ?? ""} className="input"><option value="">Todas</option>{op.eecc.map((g) => <option key={g}>{g}</option>)}</select>
         </label>
         <label><span className="label">Buscar</span><input name="q" defaultValue={f.q} placeholder="Supervisor, área, contrato…" className="input" /></label>
@@ -84,7 +87,7 @@ export default async function Panel({ searchParams }: { searchParams: Record<str
           {st.porGerencia.length === 0 ? <p className="text-sm text-grafito-medio">Sin datos en el período.</p> : (
             <ul className="space-y-1.5">
               {st.porGerencia.map((g) => (
-                <li key={g.gerencia} className="grid grid-cols-[110px_1fr_36px] items-center gap-2 text-sm">
+                <li key={g.gerencia} className="grid grid-cols-[minmax(0,220px)_1fr_36px] items-center gap-2 text-sm">
                   <span className="truncate font-semibold">{g.gerencia}</span>
                   <span className="h-4 rounded-sm bg-grafito" style={{ width: `${(g.n / Math.max(1, ...st.porGerencia.map((x) => x.n))) * 100}%` }} />
                   <span className="text-right font-semibold tabular-nums">{g.n}</span>
@@ -95,12 +98,39 @@ export default async function Panel({ searchParams }: { searchParams: Record<str
         </section>
       </div>
 
+      <section className="card mb-5">
+        <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+          <div>
+            <h2 className="section-title mb-1">RIT por empresa colaboradora (EECC)</h2>
+            <p className="text-xs text-grafito-medio">N.º de RIT enviadas en el período{st.porEecc.length > TOP_EECC ? ` · se muestran las ${TOP_EECC} con más RIT de ${st.porEecc.length}` : ""}</p>
+          </div>
+          {st.porEecc.length > 0 && <p className="text-xs text-grafito-medio">Toque una barra para filtrar el panel por esa empresa</p>}
+        </div>
+        {st.porEecc.length === 0 ? <p className="text-sm text-grafito-medio">Sin datos en el período.</p> : (
+          <ul className="space-y-1.5">
+            {st.porEecc.slice(0, TOP_EECC).map((e) => (
+              <li key={e.eecc}>
+                <Link
+                  href={`/panel?${qs({ ...f, eecc: e.eecc.startsWith("Codelco (") ? undefined : e.eecc })}`}
+                  className="grid grid-cols-[minmax(0,180px)_1fr_36px] items-center gap-2 rounded text-sm hover:bg-grafito-claro sm:grid-cols-[minmax(0,320px)_1fr_40px]"
+                  title={e.eecc}
+                >
+                  <span className={`truncate ${f.eecc === e.eecc ? "font-bold text-naranjo-oscuro" : ""}`}>{e.eecc}</span>
+                  <span className="h-4 rounded-sm bg-naranjo" style={{ width: `${(e.n / maxEecc) * 100}%` }} />
+                  <span className="text-right font-semibold tabular-nums">{e.n}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
       <section className="card">
         <h2 className="section-title mb-3">RIT enviadas ({lista.length}{lista.length === 300 ? "+" : ""})</h2>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[860px] text-left text-sm">
             <thead className="border-b-2 border-grafito text-xs text-grafito-medio">
-              <tr><th className="py-2 pr-3">N.º</th><th className="pr-3">Fecha</th><th className="pr-3">Turno</th><th className="pr-3">Gerencia</th><th className="pr-3">EE.CC. / contrato</th><th className="pr-3">Área</th><th className="pr-3">Supervisor</th><th className="pr-3 text-right">Asist.</th><th className="pr-3 text-right">Act.</th><th className="pr-3">RF</th><th></th></tr>
+              <tr><th className="py-2 pr-3">N.º</th><th className="pr-3">Fecha</th><th className="pr-3">Turno</th><th className="pr-3">Gerencia</th><th className="pr-3">EECC / contrato</th><th className="pr-3">Área</th><th className="pr-3">Supervisor</th><th className="pr-3 text-right">Asist.</th><th className="pr-3 text-right">Act.</th><th className="pr-3">RF</th><th></th></tr>
             </thead>
             <tbody>
               {lista.length === 0 && <tr><td colSpan={11} className="py-6 text-center text-grafito-medio">No hay RIT para los filtros seleccionados.</td></tr>}
