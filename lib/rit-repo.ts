@@ -179,6 +179,10 @@ export async function estadisticas(f: Filtros) {
     `SELECT r.gerencia, COUNT(*)::int AS n FROM rit r ${w.sql} GROUP BY r.gerencia ORDER BY n DESC`,
     w.params,
   );
+  const porEecc = await d.query<{ eecc: string; n: number }>(
+    `SELECT COALESCE(NULLIF(r.eecc, ''), 'Codelco (personal propio)') AS eecc, COUNT(*)::int AS n FROM rit r ${w.sql} GROUP BY 1 ORDER BY n DESC, 1`,
+    w.params,
+  );
   return {
     rits: Number(tot.rits),
     asistentes: Number(tot.asistentes_raw),
@@ -187,6 +191,7 @@ export async function estadisticas(f: Filtros) {
     noPreparadas: Number(act.no_prep),
     rf: rf.map((x) => ({ rf: x.rf, n: Number(x.n) })),
     porGerencia: porGerencia.map((x) => ({ gerencia: x.gerencia, n: Number(x.n) })),
+    porEecc: porEecc.map((x) => ({ eecc: x.eecc, n: Number(x.n) })),
   };
 }
 

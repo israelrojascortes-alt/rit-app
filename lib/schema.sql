@@ -66,3 +66,17 @@ CREATE TABLE IF NOT EXISTS rit_vivo (
   version      INTEGER     NOT NULL DEFAULT 1,
   actualizado  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Catálogos configurables (gerencias, superintendencias, empresas colaboradoras y contratos).
+-- `clave` evita duplicados: el valor, o gerencia|valor para las superintendencias.
+CREATE TABLE IF NOT EXISTS catalogo (
+  id                SERIAL PRIMARY KEY,
+  tipo              TEXT NOT NULL CHECK (tipo IN ('gerencia', 'superintendencia', 'eecc', 'contrato')),
+  clave             TEXT NOT NULL,
+  valor             TEXT NOT NULL,
+  gerencia          TEXT NOT NULL DEFAULT '',
+  superintendencia  TEXT NOT NULL DEFAULT '',
+  empresa           TEXT NOT NULL DEFAULT '',
+  servicio          TEXT NOT NULL DEFAULT '',
+  UNIQUE (tipo, clave)
+);
