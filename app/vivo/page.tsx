@@ -8,7 +8,7 @@ export default function Vivo() {
     <Shell eyebrow="Pantalla de la sala" title="Proyectar RIT en vivo">
       <div className="card mx-auto max-w-xl space-y-4">
         <p className="text-[15px] text-grafito-medio">
-          Abra esta página en el computador conectado al proyector o la TV. En el celular, toque <b>Proyectar</b> dentro de <b>Nueva RIT</b> y escriba aquí el código que aparece.
+          Abra esta página en el computador conectado al proyector o la TV e inicie la proyección: aparecerá un <b>código QR</b>. Quien llena la RIT lo escanea con el celular y la cartilla se verá en grande mientras la completa.
         </p>
         <IngresarCodigo />
       </div>
