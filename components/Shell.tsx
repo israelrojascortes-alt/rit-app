@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { esDemo } from "@/lib/demo";
 import { InstallApp } from "./InstallApp";
+import { Pendientes } from "./Pendientes";
 
 const NAV = [
   { href: "/rit/nueva", label: "Nueva RIT" },
@@ -31,7 +32,7 @@ export function Shell({ title, eyebrow, actions, ancho = false, children }: { ti
           </Link>
           <div className="flex items-center gap-2">
           <nav className="hidden gap-1 md:flex">
-            {NAV.map((n) => (
+            {[...NAV, { href: "/configuracion", label: "Configuración" }].map((n) => (
               <Link key={n.href} href={n.href} className="rounded-lg px-3 py-2 text-sm font-semibold text-grafito hover:bg-grafito-claro">
                 {n.label}
               </Link>
@@ -41,6 +42,7 @@ export function Shell({ title, eyebrow, actions, ancho = false, children }: { ti
           </div>
         </div>
       </header>
+      <Pendientes />
       <div className="bg-naranjo text-white print:hidden">
         <div className={`mx-auto flex ${w} flex-wrap items-end justify-between gap-3 px-4 py-4 sm:px-6`}>
           <div>

@@ -7,7 +7,7 @@ const fmt = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("es-CL",
 export function RitDetalle({ rit }: { rit: Rit }) {
   const datos: [string, string | number][] = [
     ["Fecha", fmt(rit.fecha)], ["Turno", rit.turno], ["Centro de trabajo", rit.centroTrabajo], ["Gerencia", rit.gerencia], ["Superintendencia / Dirección", rit.superintendencia],
-    ["Área / Frente de trabajo", rit.area], ["Supervisor a cargo", rit.supervisor], ["N.º de asistentes", rit.nAsistentes], ["EE.CC.", rit.eecc],
+    ["Área / Frente de trabajo", rit.area], ["Supervisor a cargo", rit.supervisor], ["N.º de asistentes", rit.nAsistentes], ["EECC", rit.eecc],
     ["N.º de contrato", rit.nContrato], ["Nombre del contrato", rit.nombreContrato],
   ];
   return (

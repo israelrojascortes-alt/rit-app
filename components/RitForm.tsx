@@ -1,15 +1,18 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { RF, RF_BY_CODE } from "@/lib/rf";
 import { CartillaPreview } from "./CartillaPreview";
 import { CartillaFoco, type Foco } from "./CartillaFoco";
+import { CATALOGO_VACIO, type Catalogo } from "@/lib/catalogo-tipos";
+import { agregarPendiente } from "@/lib/pendientes";
 import {
   ITEMS_PREPARACION,
   MAX_ACTIVIDADES_POR_TURNO,
   MAX_ANALISIS_POR_ACTIVIDAD,
   noPreparada,
+  ritSchema,
   type ActividadInput,
   type AnalisisInput,
   type ItemKey,
@@ -57,7 +60,11 @@ const inicial = (): FormRit => ({
   reconocimientos: [],
 });
 
-export default function RitForm() {
+const igual = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+const unicos = (l: string[]) => Array.from(new Set(l.filter(Boolean))).sort((a, b) => a.localeCompare(b, "es"));
+const CODIGO_RE = /^[A-HJ-KMNP-Z2-9]{6}$/;
+
+export default function RitForm({ catalogo = CATALOGO_VACIO }: { catalogo?: Catalogo }) {
   const router = useRouter();
   const [rit, setRit] = useState<FormRit>(inicial);
   const [verPrevia, setVerPrevia] = useState(false);
@@ -70,15 +77,26 @@ export default function RitForm() {
   const [codigoVivo, setCodigoVivo] = useState<string | null>(null);
   const [verProyectar, setVerProyectar] = useState(false);
   const [sync, setSync] = useState<"ok" | "enviando" | "error">("ok");
+  const [codigoManual, setCodigoManual] = useState("");
+  const [guardadaSinRed, setGuardadaSinRed] = useState(false);
 
   useEffect(() => {
+    // Al escanear el QR de la pantalla se abre /rit/nueva?vivo=CÓDIGO: queda conectado a esa pantalla.
+    const url = new URL(window.location.href);
+    const desdeQr = (url.searchParams.get("vivo") ?? "").toUpperCase();
+    if (CODIGO_RE.test(desdeQr)) {
+      conectar(desdeQr);
+      url.searchParams.delete("vivo");
+      window.history.replaceState(null, "", url.pathname + url.search);
+      return;
+    }
     try { setCodigoVivo(localStorage.getItem(VIVO_KEY)); } catch {}
   }, []);
-  const iniciarProyeccion = () => {
-    const c = nuevoCodigo();
+  const conectar = (c: string) => {
     setCodigoVivo(c);
     try { localStorage.setItem(VIVO_KEY, c); } catch {}
   };
+  const iniciarProyeccion = () => conectar(nuevoCodigo());
   const detenerProyeccion = () => {
     setCodigoVivo(null);
     try { localStorage.removeItem(VIVO_KEY); } catch {}
@@ -142,13 +160,71 @@ export default function RitForm() {
       return { ...r, actividades, rfs };
     });
 
+  // Listas sugeridas según lo ya elegido (si el filtro deja la lista vacía, se ofrece completa).
+  const contratosDe = (eecc: string, ger: string) => {
+    const c = catalogo.contratos;
+    const ambos = c.filter((x) => (!eecc || igual(x.empresa, eecc)) && (!ger || igual(x.gerencia, ger)));
+    if (ambos.length) return ambos;
+    const soloEmpresa = eecc ? c.filter((x) => igual(x.empresa, eecc)) : [];
+    return soloEmpresa.length ? soloEmpresa : c;
+  };
+  const listaGerencias = useMemo(() => unicos(catalogo.gerencias.map((g) => g.valor)), [catalogo]);
+  const listaSup = useMemo(() => {
+    const d = catalogo.superintendencias.filter((s) => !rit.gerencia || igual(s.gerencia, rit.gerencia));
+    return unicos((d.length ? d : catalogo.superintendencias).map((s) => s.valor));
+  }, [catalogo, rit.gerencia]);
+  const listaEecc = useMemo(() => {
+    const d = catalogo.contratos.filter((c) => (!rit.gerencia || igual(c.gerencia, rit.gerencia)) && (!rit.superintendencia || igual(c.superintendencia, rit.superintendencia)));
+    return unicos(d.length && rit.gerencia ? d.map((c) => c.empresa) : catalogo.eecc.map((e) => e.valor));
+  }, [catalogo, rit.gerencia, rit.superintendencia]);
+  const listaContratos = useMemo(() => contratosDe(rit.eecc, rit.gerencia), [catalogo, rit.eecc, rit.gerencia]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** Al elegir un contrato de la lista se completan empresa, gerencia, superintendencia y nombre del servicio. */
+  const elegirContrato = (v: string) => {
+    const c = catalogo.contratos.find((x) => x.valor === v.trim());
+    setRit((r) => (c ? { ...r, nContrato: v, eecc: c.empresa || r.eecc, gerencia: c.gerencia || r.gerencia, superintendencia: c.superintendencia || r.superintendencia, nombreContrato: c.servicio || r.nombreContrato } : { ...r, nContrato: v }));
+  };
+  /** Si la empresa tiene un solo contrato (en la gerencia elegida), se propone ese contrato. */
+  const elegirEecc = (v: string) => {
+    setRit((r) => {
+      const nuevo = { ...r, eecc: v };
+      if (!catalogo.eecc.some((e) => igual(e.valor, v)) || r.nContrato) return nuevo;
+      const propios = catalogo.contratos.filter((c) => igual(c.empresa, v) && (!r.gerencia || igual(c.gerencia, r.gerencia)));
+      if (propios.length !== 1) return nuevo;
+      const c = propios[0];
+      return { ...nuevo, nContrato: c.valor, gerencia: r.gerencia || c.gerencia, superintendencia: r.superintendencia || c.superintendencia, nombreContrato: r.nombreContrato || c.servicio };
+    });
+  };
+
   const toggleRf = (code: string) => set("rfs", rit.rfs.includes(code) ? rit.rfs.filter((c) => c !== code) : [...rit.rfs, code].sort());
+
+  // Sin señal: la RIT validada se guarda en este equipo y se envía sola cuando vuelve la conexión.
+  const guardarSinRed = () => {
+    agregarPendiente(rit);
+    localStorage.removeItem(DRAFT_KEY);
+    setRit(inicial());
+    setGuardadaSinRed(true);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
 
   async function enviar() {
     setErrores([]);
+    setGuardadaSinRed(false);
+    const valida = ritSchema.safeParse(rit);
+    if (!valida.success) {
+      setErrores(Array.from(new Set(valida.error.issues.map((i) => i.message))));
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+    if (!navigator.onLine) return guardarSinRed();
     setEnviando(true);
     try {
-      const res = await fetch("/api/rit", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(rit) });
+      let res: Response;
+      try {
+        res = await fetch("/api/rit", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(rit) });
+      } catch {
+        return guardarSinRed();
+      }
       const data = await res.json();
       if (!res.ok) {
         setErrores(data.errores ?? ["No se pudo enviar la RIT."]);
@@ -158,7 +234,7 @@ export default function RitForm() {
       localStorage.removeItem(DRAFT_KEY);
       router.push(`/rit/${data.id}?enviada=1`);
     } catch {
-      setErrores(["Sin conexión. La RIT quedó guardada como borrador en este equipo; intente enviar nuevamente."]);
+      setErrores(["No se pudo enviar la RIT. Quedó guardada como borrador en este equipo; intente nuevamente."]);
     } finally {
       setEnviando(false);
     }
@@ -175,6 +251,12 @@ export default function RitForm() {
         <button type="button" className="sticky top-0 z-20 w-full rounded-b-xl bg-grafito-claro/95 py-2 text-xs font-bold text-naranjo-oscuro backdrop-blur xl:hidden" onClick={() => cambiarEnVivo(true)}>
           Mostrar cartilla en vivo
         </button>
+      )}
+      {guardadaSinRed && (
+        <div className="rounded-xl border border-ok bg-ok-claro p-4 text-sm text-ok" role="status">
+          <p className="font-bold">RIT guardada en este equipo (sin conexión).</p>
+          <p>Se enviará automáticamente cuando vuelva la señal; no cierre sesión ni borre los datos del navegador. Ya puede llenar una nueva RIT.</p>
+        </div>
       )}
       {errores.length > 0 && (
         <div className="rounded-xl border border-naranjo bg-naranjo-claro p-4 text-sm text-naranjo-oscuro" role="alert">
@@ -206,17 +288,22 @@ export default function RitForm() {
             </div>
           </div>
           <Campo label="Centro de trabajo" foco={f('[data-k="centroTrabajo"]', "Centro de trabajo")}><input className="input" value={rit.centroTrabajo} onChange={(e) => set("centroTrabajo", e.target.value)} /></Campo>
-          <Campo label="Gerencia *" foco={f('[data-k="gerencia"]', "Gerencia")}><input className="input" value={rit.gerencia} onChange={(e) => set("gerencia", e.target.value)} placeholder="Ej.: GMM" /></Campo>
-          <Campo label="Superintendencia / Dirección" foco={f('[data-k="superintendencia"]', "Superintendencia / Dirección")}><input className="input" value={rit.superintendencia} onChange={(e) => set("superintendencia", e.target.value)} /></Campo>
+          <Campo label="Gerencia *" foco={f('[data-k="gerencia"]', "Gerencia")}><input className="input" list="lista-gerencias" value={rit.gerencia} onChange={(e) => set("gerencia", e.target.value)} placeholder="Elija o escriba" /></Campo>
+          <Campo label="Superintendencia / Dirección" foco={f('[data-k="superintendencia"]', "Superintendencia / Dirección")}><input className="input" list="lista-sup" value={rit.superintendencia} onChange={(e) => set("superintendencia", e.target.value)} placeholder="Elija o escriba" /></Campo>
           <Campo label="Área / Frente de trabajo *" className="sm:col-span-2" foco={f('[data-k="area"]', "Área / Frente de trabajo")}><input className="input" value={rit.area} onChange={(e) => set("area", e.target.value)} /></Campo>
           <Campo label="Supervisor a cargo *" foco={f('[data-k="supervisor"]', "Supervisor a cargo")}><input className="input" value={rit.supervisor} onChange={(e) => set("supervisor", e.target.value)} autoComplete="name" /></Campo>
           <Campo label="N.º de asistentes *" foco={f('[data-k="nAsistentes"]', "N.º de asistentes")}>
             <input type="number" inputMode="numeric" min={1} className="input" value={rit.nAsistentes || ""} onChange={(e) => set("nAsistentes", Number(e.target.value))} />
           </Campo>
-          <Campo label="Empresa contratista (EE.CC.)" foco={f('[data-k="eecc"]', "Empresa contratista")}><input className="input" value={rit.eecc} onChange={(e) => set("eecc", e.target.value)} /></Campo>
-          <Campo label="N.º de contrato" foco={f('[data-k="nContrato"]', "N.º de contrato")}><input className="input" inputMode="numeric" value={rit.nContrato} onChange={(e) => set("nContrato", e.target.value)} /></Campo>
+          <Campo label="Empresa colaboradora (EECC)" foco={f('[data-k="eecc"]', "Empresa colaboradora (EECC)")}><input className="input" list="lista-eecc" value={rit.eecc} onChange={(e) => elegirEecc(e.target.value)} placeholder="Elija o escriba · vacío si es personal Codelco" /></Campo>
+          <Campo label="N.º de contrato" foco={f('[data-k="nContrato"]', "N.º de contrato")}><input className="input" list="lista-contratos" inputMode="numeric" value={rit.nContrato} onChange={(e) => elegirContrato(e.target.value)} placeholder="Elija o escriba" /></Campo>
           <Campo label="Nombre del contrato" className="sm:col-span-2" foco={f('[data-k="nombreContrato"]', "Nombre del contrato")}><input className="input" value={rit.nombreContrato} onChange={(e) => set("nombreContrato", e.target.value)} /></Campo>
         </div>
+        <p className="text-xs text-grafito-medio">Gerencia, superintendencia, EECC y contrato muestran sugerencias; al elegir el contrato se completan los demás datos. Si no encuentra la suya, escríbala.</p>
+        <datalist id="lista-gerencias">{listaGerencias.map((v) => <option key={v} value={v} />)}</datalist>
+        <datalist id="lista-sup">{listaSup.map((v) => <option key={v} value={v} />)}</datalist>
+        <datalist id="lista-eecc">{listaEecc.map((v) => <option key={v} value={v} />)}</datalist>
+        <datalist id="lista-contratos">{listaContratos.map((c) => <option key={c.id} value={c.valor} label={`${c.empresa} · ${c.servicio}`.slice(0, 120)} />)}</datalist>
       </section>
 
       {/* 2 · RF del turno */}
@@ -444,8 +531,20 @@ export default function RitForm() {
               </>
             ) : (
               <>
-                <p className="text-sm text-grafito-medio">Muestre la cartilla en el proyector o la TV de la sala mientras la llena desde este celular, como una presentación en línea. Se generará un código para abrir en la pantalla.</p>
-                <button type="button" className="btn-primary w-full" onClick={iniciarProyeccion}>Comenzar a proyectar</button>
+                <p className="text-sm text-grafito-medio">Muestre la cartilla en el proyector o la TV de la sala mientras la llena desde este celular, como una presentación en línea.</p>
+                <p className="text-sm text-grafito-medio">Lo más simple: en la pantalla abra <b>{typeof window !== "undefined" ? window.location.host : ""}/vivo</b>, toque <b>Iniciar proyección</b> y escanee el QR con este celular.</p>
+                <form
+                  className="flex gap-2"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const c = codigoManual.toUpperCase().replace(/[^A-Z0-9]/g, "");
+                    if (CODIGO_RE.test(c)) { conectar(c); setCodigoManual(""); }
+                  }}
+                >
+                  <input className="input text-center font-mono font-bold uppercase tracking-[0.25em]" placeholder="Usar código" maxLength={6} value={codigoManual} onChange={(e) => setCodigoManual(e.target.value)} aria-label="Código que muestra la pantalla" />
+                  <button type="submit" className="btn-dark whitespace-nowrap" disabled={!CODIGO_RE.test(codigoManual.toUpperCase())}>Conectar</button>
+                </form>
+                <button type="button" className="btn-ghost w-full" onClick={iniciarProyeccion}>O crear un código desde este celular</button>
               </>
             )}
           </div>

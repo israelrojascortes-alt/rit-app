@@ -4,6 +4,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Cartilla, CARTILLA_ANCHO_PX, type CartillaData } from "./Cartilla";
 import { zonaDe, type Rect } from "./CartillaFoco";
+import { Qr } from "./Qr";
 
 const arr = <T,>(x: unknown): T[] => (Array.isArray(x) ? (x as T[]) : []);
 
@@ -62,6 +63,10 @@ export function Proyector({ codigo }: { codigo: string }) {
   const [ahora, setAhora] = useState(() => Date.now());
   const [ajuste, setAjuste] = useState<"hoja" | "ancho">("hoja");
   const version = useRef(0);
+  // Enlace que abre el formulario en el celular ya conectado a esta pantalla (se lee con el QR).
+  const [enlace, setEnlace] = useState("");
+  const [verQr, setVerQr] = useState(false);
+  useEffect(() => setEnlace(`${window.location.origin}/rit/nueva?vivo=${codigo}`), [codigo]);
 
   // Consulta el borrador cada ~1 s (más lento si la pestaña no está visible).
   useEffect(() => {
@@ -147,7 +152,13 @@ export function Proyector({ codigo }: { codigo: string }) {
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-3 text-sm">
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          {enlace && rit && (
+            <button type="button" onClick={() => setVerQr(true)} className="flex items-center gap-2 rounded-md bg-white/10 py-1 pl-1 pr-3 font-semibold hover:bg-white/20" title="Mostrar código QR de ingreso">
+              <Qr texto={enlace} className="h-10 w-10 rounded-sm" />
+              QR de ingreso
+            </button>
+          )}
           <span className="flex items-center gap-2">
             <span className={`h-2.5 w-2.5 rounded-full ${punto} ${estado === "conectado" ? "animate-pulse" : ""}`} />
             {texto}
@@ -176,13 +187,28 @@ export function Proyector({ codigo }: { codigo: string }) {
           </div>
         ) : (
           <div className="flex h-full flex-col items-center justify-center gap-4 px-6 text-center">
-            <p className="text-2xl font-bold">{estado === "esperando" ? "Esperando que el celular comience a proyectar" : "Conectando…"}</p>
-            <p className="max-w-xl text-white/75">
-              En el celular, abra <b>Nueva RIT</b>, toque <b>Proyectar</b> y use el código <span className="font-mono font-bold tracking-[0.2em] text-naranjo">{codigo}</span>. La cartilla aparecerá aquí y se actualizará sola.
+            <p className="text-2xl font-bold sm:text-3xl">Escanee el código para llenar la RIT</p>
+            {enlace && <Qr texto={enlace} className="h-[min(46vh,420px)] w-[min(46vh,420px)] rounded-xl p-2 shadow-2xl" titulo="Código QR para abrir la RIT en el celular" />}
+            <p className="max-w-xl text-white/80">
+              Apunte la cámara del celular al código. Se abrirá <b>Nueva RIT</b> conectada a esta pantalla y la cartilla aparecerá aquí mientras se llena.
+            </p>
+            <p className="text-sm text-white/60">
+              Sin cámara: en el celular toque <b>Proyectar</b> → <b>Usar código</b> e ingrese <span className="font-mono font-bold tracking-[0.2em] text-naranjo">{codigo}</span>
             </p>
           </div>
         )}
       </div>
+
+      {verQr && enlace && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-6" onClick={() => setVerQr(false)} role="dialog" aria-modal="true" aria-label="Código QR de ingreso">
+          <div className="flex flex-col items-center gap-4 rounded-2xl bg-white p-6 text-center text-grafito shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <p className="eyebrow">RIT en vivo · código <span className="font-mono text-naranjo">{codigo}</span></p>
+            <Qr texto={enlace} className="h-[min(60vh,480px)] w-[min(60vh,480px)]" titulo="Código QR para abrir la RIT en el celular" />
+            <p className="max-w-md text-sm text-grafito-medio">Escanee con el celular para abrir la RIT conectada a esta pantalla.</p>
+            <button type="button" className="btn-dark" onClick={() => setVerQr(false)}>Cerrar</button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
