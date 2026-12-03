@@ -113,18 +113,23 @@ const SECCIONES: Seccion[] = [
       "Filtre por fechas, turno, gerencia y empresa colaboradora (EECC).",
       "Revise los indicadores, los RF más declarados, las actividades no preparadas y el gráfico de RIT por EECC (toque una barra para filtrar esa empresa).",
       "Abra cualquier RIT con «Ver».",
+      "Si el administrador activó la demostración, arriba aparece «Datos reales / Demostración». La demostración se marca en amarillo y sus datos son ficticios.",
     ],
     enlace: { href: "/panel", texto: "Ir al panel" },
   },
   {
     id: "config",
-    titulo: "Configuración de listas",
+    titulo: "Administrador: listas y demostración",
     para: "Solo administrador",
     pasos: [
-      "Entre a Configuración: la app pide usuario y clave de administrador.",
-      "Elija la lista (gerencias, superintendencias, empresas o contratos) para buscar, agregar o quitar.",
-      "Para actualizar todo de una vez, suba el Excel «Dotaciones acreditadas»: se leen los contratos acreditados y sus subcontratos SC/SE, sin datos de trabajadores. Agrega y actualiza, no borra.",
+      "Abra rit-app.vercel.app/admin (o «Acceso administrador» al pie de la portada) e ingrese usuario y clave.",
+      "Con la sesión iniciada aparecen las pestañas «Configuración» y «Administrador». El resto de los usuarios no las ve.",
+      "Configurar listas: elija gerencias, superintendencias, empresas o contratos para buscar, agregar o quitar. Para actualizar todo de una vez suba el Excel «Dotaciones acreditadas» (contratos acreditados y subcontratos SC/SE, sin datos de trabajadores).",
+      "Panel de demostración: «Activar demostración» crea RIT ficticias con las listas y agrega en el Panel GSSO el selector «Datos reales / Demostración». «Desactivar» lo oculta.",
+      "Antes de partir el piloto puede borrar las RIT de prueba con «Borrar todas las RIT reales» (escribiendo BORRAR). No se puede deshacer.",
+      "Al terminar, toque «Salir del modo administrador». La sesión dura 12 horas.",
     ],
+    enlace: { href: "/admin", texto: "Ir a Acceso administrador" },
   },
 ];
 
@@ -133,7 +138,7 @@ const PROBLEMAS: [string, string][] = [
   ["La pantalla de la sala dice «Esperando al celular…».", "Nadie ha escaneado el QR aún, o el celular no tiene señal. Vuelva a escanear."],
   ["Mi celular dice que la pantalla está conectada a otro celular.", "Otra persona ya la tomó. Pídale que envíe su RIT o detenga la proyección, o inicie una proyección nueva en la pantalla."],
   ["Envié la RIT pero no aparece en el panel.", "Revise si quedó como pendiente (franja arriba). Se enviará al volver la señal. Las RIT de práctica nunca aparecen."],
-  ["Me pide usuario y clave.", "Solo Configuración es para el administrador. Para llenar RIT y ver el panel no se necesita clave."],
+  ["Me pide usuario y clave.", "Solo Configuración y Administrador son para el administrador. Para llenar RIT y ver el panel no se necesita clave."],
 ];
 
 export default function Manual() {
