@@ -1,13 +1,21 @@
 import { NextResponse } from "next/server";
 import { guardarAjuste, panelDemoActivo } from "@/lib/ajustes";
 import { generarDemo } from "@/lib/demo";
-import { borrarRitsReales, contarRits } from "@/lib/rit-repo";
+import { borrarRitsReales, contarRits, eliminarRit, listarEliminadas, restaurarRit } from "@/lib/rit-repo";
+import { listarSolicitudes, resolverSolicitud } from "@/lib/solicitudes";
+import { CORREO_AVISOS, correoConfigurado } from "@/lib/correo";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 async function estado() {
-  return { panelDemo: await panelDemoActivo(), ...(await contarRits()) };
+  const [panelDemo, conteo, solicitudes, eliminadas] = await Promise.all([
+    panelDemoActivo(),
+    contarRits(),
+    listarSolicitudes(),
+    listarEliminadas(),
+  ]);
+  return { panelDemo, ...conteo, solicitudes, eliminadasLista: eliminadas, correoConfigurado: correoConfigurado(), correoAvisos: CORREO_AVISOS };
 }
 
 /** Acciones del administrador (el middleware exige sesión). */
@@ -16,7 +24,7 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  const b = (await req.json().catch(() => null)) as { accion?: string; confirmacion?: string } | null;
+  const b = (await req.json().catch(() => null)) as { accion?: string; confirmacion?: string; ritId?: number; solicitudId?: number; motivo?: string } | null;
   try {
     switch (b?.accion) {
       case "activar-demo": {
@@ -35,6 +43,25 @@ export async function POST(req: Request) {
         if (b.confirmacion !== "BORRAR") return NextResponse.json({ error: "Escriba BORRAR para confirmar." }, { status: 400 });
         await borrarRitsReales();
         break;
+      case "eliminar-rit": {
+        if (!b.ritId) return NextResponse.json({ error: "Falta el número de la RIT." }, { status: 400 });
+        const ok = await eliminarRit(b.ritId, (b.motivo ?? "Eliminada por el administrador").trim() || "Eliminada por el administrador");
+        if (!ok) return NextResponse.json({ error: "Esa RIT no existe o ya estaba eliminada." }, { status: 400 });
+        break;
+      }
+      case "restaurar-rit": {
+        if (!b.ritId) return NextResponse.json({ error: "Falta el número de la RIT." }, { status: 400 });
+        const ok = await restaurarRit(b.ritId);
+        if (!ok) return NextResponse.json({ error: "Esa RIT no está eliminada." }, { status: 400 });
+        break;
+      }
+      case "aprobar-solicitud":
+      case "rechazar-solicitud": {
+        if (!b.solicitudId) return NextResponse.json({ error: "Falta la solicitud." }, { status: 400 });
+        const r = await resolverSolicitud(b.solicitudId, b.accion === "aprobar-solicitud");
+        if (!r.ok) return NextResponse.json({ error: r.error }, { status: 400 });
+        break;
+      }
       default:
         return NextResponse.json({ error: "Acción desconocida" }, { status: 400 });
     }
