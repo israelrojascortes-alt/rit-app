@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useRef } from "react";
 
 export const MENU = [
   { href: "/", label: "Inicio" },
@@ -10,6 +11,7 @@ export const MENU = [
   { href: "/panel", label: "Panel GSSO" },
   { href: "/guia", label: "Guía RF" },
   { href: "/preguntas", label: "Preguntas" },
+  { href: "/manual", label: "Manual de uso" },
   { href: "/configuracion", label: "Configuración" },
 ];
 
@@ -18,9 +20,14 @@ const activo = (ruta: string, href: string) => (href === "/" ? ruta === "/" : ru
 /** Pestañas superiores, visibles en celular y computador (en celular se deslizan de lado). */
 export function PestanasMenu({ ancho }: { ancho: string }) {
   const ruta = usePathname() ?? "/";
+  const barra = useRef<HTMLDivElement>(null);
+  // En celular, la pestaña activa se desliza a la vista.
+  useEffect(() => {
+    barra.current?.querySelector<HTMLElement>('[aria-current="page"]')?.scrollIntoView({ block: "nearest", inline: "center" });
+  }, [ruta]);
   return (
     <nav aria-label="Menú principal" className="border-t border-grafito-linea bg-white print:hidden">
-      <div className={`mx-auto flex ${ancho} gap-1 overflow-x-auto px-2 sm:px-4 [scrollbar-width:none]`}>
+      <div ref={barra} className={`mx-auto flex ${ancho} gap-1 overflow-x-auto px-2 sm:px-4 [scrollbar-width:none]`}>
         {MENU.map((n) => {
           const on = activo(ruta, n.href);
           return (
