@@ -20,6 +20,11 @@ export default async function VerRit({ params, searchParams }: { params: { id: s
         </div>
       }
     >
+      {rit.demo && (
+        <div className="mb-5 rounded-xl border-2 border-dashed border-amber-500 bg-amber-50 p-4 text-sm font-semibold text-amber-900">
+          RIT de demostración: datos ficticios generados para mostrar el panel del piloto.
+        </div>
+      )}
       {searchParams.enviada && (
         <div className="mb-5 rounded-xl bg-ok-claro p-4 text-sm text-ok">
           <b>RIT enviada.</b> La cuadrilla debe mantener una copia en terreno: descargue la cartilla en PDF o comparta este enlace.
