@@ -70,7 +70,7 @@ export function Cartilla({ rit, borrador = false }: { rit: CartillaData; borrado
             {[
               [["Centro de trabajo", rit.centroTrabajo, "centroTrabajo"], ["Gerencia", rit.gerencia, "gerencia"], ["Superintendencia / Dirección", rit.superintendencia, "superintendencia"], ["Área / Frente de trabajo", rit.area, "area"]],
               [["Fecha", fechaLarga(rit.fecha), "fecha"], ["Turno", rit.turno, "turno"], ["Supervisor a cargo", rit.supervisor, "supervisor"], ["N.º de asistentes", rit.nAsistentes ? String(rit.nAsistentes) : "", "nAsistentes"]],
-              [["Empresa colaboradora (EECC)", rit.eecc, "eecc"], ["N.º de contrato", rit.nContrato, "nContrato"], ["Nombre del contrato", rit.nombreContrato, "nombreContrato"], ["", "", ""]],
+              [["Empresa colaboradora (EECC)", rit.eecc, "eecc"], ["N.º de contrato", rit.nContrato, "nContrato"], ["Servicio del contrato", rit.nombreContrato, "nombreContrato"], ["", "", ""]],
             ].map((row, i) => (
               <tr key={i}>
                 {row.map(([k, v, key], j) => (

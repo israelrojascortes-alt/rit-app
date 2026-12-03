@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { RF, RF_BY_CODE } from "@/lib/rf";
 import { CartillaPreview } from "./CartillaPreview";
 import { CartillaFoco, type Foco } from "./CartillaFoco";
-import { CATALOGO_VACIO, type Catalogo } from "@/lib/catalogo-tipos";
+import { CATALOGO_VACIO, CODELCO, esCodelco, subcontrato, type Catalogo, type ItemCatalogo } from "@/lib/catalogo-tipos";
 import { agregarPendiente } from "@/lib/pendientes";
 import {
   ITEMS_PREPARACION,
@@ -175,26 +175,83 @@ export default function RitForm({ catalogo = CATALOGO_VACIO }: { catalogo?: Cata
   }, [catalogo, rit.gerencia]);
   const listaEecc = useMemo(() => {
     const d = catalogo.contratos.filter((c) => (!rit.gerencia || igual(c.gerencia, rit.gerencia)) && (!rit.superintendencia || igual(c.superintendencia, rit.superintendencia)));
-    return unicos(d.length && rit.gerencia ? d.map((c) => c.empresa) : catalogo.eecc.map((e) => e.valor));
+    const l = unicos(d.length && rit.gerencia ? d.map((c) => c.empresa) : catalogo.eecc.map((e) => e.valor)).filter((e) => !esCodelco(e));
+    return [CODELCO, ...l];
   }, [catalogo, rit.gerencia, rit.superintendencia]);
   const listaContratos = useMemo(() => contratosDe(rit.eecc, rit.gerencia), [catalogo, rit.eecc, rit.gerencia]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  /** Al elegir un contrato de la lista se completan empresa, gerencia, superintendencia y nombre del servicio. */
+  // Campos completados automáticamente desde la lista (y con qué valor). Si luego se cambia o borra
+  // la empresa o el contrato, solo se limpian los campos que siguen con el valor que se completó solo.
+  type CampoAuto = "eecc" | "gerencia" | "superintendencia" | "nContrato" | "nombreContrato";
+  const auto = useRef<Partial<Record<CampoAuto, string>>>({});
+  const buscarContrato = (v: string) => catalogo.contratos.find((x) => igual(x.valor, v));
+  const limpiarAuto = (r: FormRit, campos: CampoAuto[]): FormRit => {
+    const n = { ...r };
+    for (const k of campos) {
+      const v = auto.current[k];
+      if (v !== undefined && n[k] === v) n[k] = "";
+      delete auto.current[k];
+    }
+    return n;
+  };
+  const completar = (r: FormRit, valores: Partial<Record<CampoAuto, string>>, soloVacios: boolean): FormRit => {
+    const n = { ...r };
+    for (const [k, v] of Object.entries(valores) as [CampoAuto, string][]) {
+      if (!v || (soloVacios && n[k] && auto.current[k] !== n[k])) continue;
+      if (n[k] !== v) {
+        n[k] = v;
+        auto.current[k] = v;
+      }
+    }
+    return n;
+  };
+
+  /** Al elegir un contrato de la lista se completan empresa, gerencia, superintendencia y servicio. */
   const elegirContrato = (v: string) => {
-    const c = catalogo.contratos.find((x) => x.valor === v.trim());
-    setRit((r) => (c ? { ...r, nContrato: v, eecc: c.empresa || r.eecc, gerencia: c.gerencia || r.gerencia, superintendencia: c.superintendencia || r.superintendencia, nombreContrato: c.servicio || r.nombreContrato } : { ...r, nContrato: v }));
+    let r = limpiarAuto({ ...rit, nContrato: v }, ["eecc", "gerencia", "superintendencia", "nombreContrato"]);
+    delete auto.current.nContrato;
+    const c = buscarContrato(v);
+    if (c) r = completar(r, { eecc: c.empresa, gerencia: c.gerencia, superintendencia: c.superintendencia, nombreContrato: c.servicio }, false);
+    setRit(r);
   };
-  /** Si la empresa tiene un solo contrato (en la gerencia elegida), se propone ese contrato. */
+  /** Al cambiar o borrar la empresa se quita el contrato que no le corresponde; si tiene un solo contrato, se propone. */
   const elegirEecc = (v: string) => {
-    setRit((r) => {
-      const nuevo = { ...r, eecc: v };
-      if (!catalogo.eecc.some((e) => igual(e.valor, v)) || r.nContrato) return nuevo;
+    delete auto.current.eecc;
+    let r: FormRit = { ...rit, eecc: v };
+    const actual = buscarContrato(r.nContrato);
+    const contratoAjeno = !!r.nContrato && (auto.current.nContrato === r.nContrato || esCodelco(v) || (!!actual && !igual(actual.empresa, v)));
+    if (contratoAjeno || !v.trim()) {
+      const eraAuto = auto.current.nContrato === r.nContrato || (!!actual && !igual(actual.empresa, v));
+      r = limpiarAuto(r, ["gerencia", "superintendencia", "nombreContrato"]);
+      if (eraAuto || esCodelco(v)) {
+        if (actual && igual(r.nombreContrato, actual.servicio)) r.nombreContrato = "";
+        r.nContrato = "";
+        delete auto.current.nContrato;
+      }
+    }
+    if (esCodelco(v)) {
+      r.nContrato = "";
+      r.nombreContrato = "";
+    } else if (!r.nContrato && catalogo.eecc.some((e) => igual(e.valor, v))) {
       const propios = catalogo.contratos.filter((c) => igual(c.empresa, v) && (!r.gerencia || igual(c.gerencia, r.gerencia)));
-      if (propios.length !== 1) return nuevo;
-      const c = propios[0];
-      return { ...nuevo, nContrato: c.valor, gerencia: r.gerencia || c.gerencia, superintendencia: r.superintendencia || c.superintendencia, nombreContrato: r.nombreContrato || c.servicio };
-    });
+      if (propios.length === 1) {
+        const c = propios[0];
+        r = completar(r, { nContrato: c.valor }, false);
+        r = completar(r, { gerencia: c.gerencia, superintendencia: c.superintendencia, nombreContrato: c.servicio }, true);
+      }
+    }
+    setRit(r);
   };
+  const limpiarEmpresa = () => {
+    auto.current = {};
+    setRit((r) => ({ ...r, eecc: "", nContrato: "", nombreContrato: "" }));
+  };
+  const etiquetaContrato = (c: ItemCatalogo) => {
+    const sub = subcontrato(c.valor);
+    const madre = sub && buscarContrato(sub.madre);
+    return (sub ? `${c.empresa} · ${sub.nombre} de ${madre?.empresa || sub.madre}` : `${c.empresa} · ${c.servicio}`).slice(0, 140);
+  };
+  const esPersonalCodelco = esCodelco(rit.eecc);
 
   const toggleRf = (code: string) => set("rfs", rit.rfs.includes(code) ? rit.rfs.filter((c) => c !== code) : [...rit.rfs, code].sort());
 
@@ -202,6 +259,7 @@ export default function RitForm({ catalogo = CATALOGO_VACIO }: { catalogo?: Cata
   const guardarSinRed = () => {
     agregarPendiente(rit);
     localStorage.removeItem(DRAFT_KEY);
+    auto.current = {};
     setRit(inicial());
     setGuardadaSinRed(true);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -295,15 +353,26 @@ export default function RitForm({ catalogo = CATALOGO_VACIO }: { catalogo?: Cata
           <Campo label="N.º de asistentes *" foco={f('[data-k="nAsistentes"]', "N.º de asistentes")}>
             <input type="number" inputMode="numeric" min={1} className="input" value={rit.nAsistentes || ""} onChange={(e) => set("nAsistentes", Number(e.target.value))} />
           </Campo>
-          <Campo label="Empresa colaboradora (EECC)" foco={f('[data-k="eecc"]', "Empresa colaboradora (EECC)")}><input className="input" list="lista-eecc" value={rit.eecc} onChange={(e) => elegirEecc(e.target.value)} placeholder="Elija o escriba · vacío si es personal Codelco" /></Campo>
-          <Campo label="N.º de contrato" foco={f('[data-k="nContrato"]', "N.º de contrato")}><input className="input" list="lista-contratos" inputMode="numeric" value={rit.nContrato} onChange={(e) => elegirContrato(e.target.value)} placeholder="Elija o escriba" /></Campo>
-          <Campo label="Nombre del contrato" className="sm:col-span-2" foco={f('[data-k="nombreContrato"]', "Nombre del contrato")}><input className="input" value={rit.nombreContrato} onChange={(e) => set("nombreContrato", e.target.value)} /></Campo>
+          <Campo label="Empresa" foco={f('[data-k="eecc"]', "Empresa")}>
+            <div className="flex gap-2">
+              <input className="input" list="lista-eecc" value={rit.eecc} onChange={(e) => elegirEecc(e.target.value)} placeholder="EECC o CODELCO · elija o escriba" />
+              {(rit.eecc || rit.nContrato) && (
+                <button type="button" onClick={limpiarEmpresa} className="shrink-0 rounded-lg border border-grafito-linea px-3 text-sm font-semibold text-grafito hover:bg-grafito-claro" title="Borrar empresa, contrato y servicio">
+                  Borrar
+                </button>
+              )}
+            </div>
+          </Campo>
+          <Campo label="N.º de contrato / subcontrato (SC · SE)" foco={f('[data-k="nContrato"]', "N.º de contrato")}>
+            <input className="input disabled:bg-grafito-claro disabled:text-grafito-medio" list="lista-contratos" value={esPersonalCodelco ? "" : rit.nContrato} onChange={(e) => elegirContrato(e.target.value)} disabled={esPersonalCodelco} placeholder={esPersonalCodelco ? "No aplica · personal Codelco" : "Elija o escriba"} />
+          </Campo>
+          <Campo label="Servicio del contrato" className="sm:col-span-2" foco={f('[data-k="nombreContrato"]', "Servicio del contrato")}><input className="input disabled:bg-grafito-claro" value={rit.nombreContrato} onChange={(e) => set("nombreContrato", e.target.value)} disabled={esPersonalCodelco} placeholder={esPersonalCodelco ? "No aplica" : "Se completa al elegir el contrato"} /></Campo>
         </div>
-        <p className="text-xs text-grafito-medio">Gerencia, superintendencia, EECC y contrato muestran sugerencias; al elegir el contrato se completan los demás datos. Si no encuentra la suya, escríbala.</p>
+        <p className="text-xs text-grafito-medio">Gerencia, superintendencia, empresa y contrato muestran sugerencias; al elegir el contrato o subcontrato (SC/SE) se completan los demás datos. Para personal propio elija CODELCO. Si no encuentra la suya, escríbala.</p>
         <datalist id="lista-gerencias">{listaGerencias.map((v) => <option key={v} value={v} />)}</datalist>
         <datalist id="lista-sup">{listaSup.map((v) => <option key={v} value={v} />)}</datalist>
         <datalist id="lista-eecc">{listaEecc.map((v) => <option key={v} value={v} />)}</datalist>
-        <datalist id="lista-contratos">{listaContratos.map((c) => <option key={c.id} value={c.valor} label={`${c.empresa} · ${c.servicio}`.slice(0, 120)} />)}</datalist>
+        <datalist id="lista-contratos">{listaContratos.map((c) => <option key={c.id} value={c.valor} label={etiquetaContrato(c)} />)}</datalist>
       </section>
 
       {/* 2 · RF del turno */}
@@ -473,7 +542,7 @@ export default function RitForm({ catalogo = CATALOGO_VACIO }: { catalogo?: Cata
               {codigoVivo ? (<><span className={`mr-1.5 inline-block h-2 w-2 rounded-full ${sync === "error" ? "bg-naranjo" : "animate-pulse bg-ok"}`} />{codigoVivo}</>) : "Proyectar"}
             </button>
             <button type="button" className="btn-ghost hidden whitespace-nowrap sm:inline-flex xl:hidden" onClick={() => setVerPrevia(true)}>Ver cartilla</button>
-            <button type="button" className="btn-ghost hidden sm:inline-flex" onClick={() => { if (confirm("¿Borrar todo y comenzar una RIT nueva?")) { localStorage.removeItem(DRAFT_KEY); setRit(inicial()); } }}>
+            <button type="button" className="btn-ghost hidden sm:inline-flex" onClick={() => { if (confirm("¿Borrar todo y comenzar una RIT nueva?")) { localStorage.removeItem(DRAFT_KEY); auto.current = {}; setRit(inicial()); } }}>
               Limpiar
             </button>
             <button type="button" className="btn-primary whitespace-nowrap" disabled={enviando} onClick={enviar}>{enviando ? "Enviando…" : "Enviar RIT"}</button>
