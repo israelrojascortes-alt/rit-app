@@ -24,6 +24,10 @@ export type Rit = {
   reconocimientos: { quien: string; motivo: string }[];
   /** RIT ficticia del panel de demostración. */
   demo: boolean;
+  /** Eliminada (baja lógica): no aparece en el panel ni en el Excel, pero se puede restaurar. */
+  eliminada: boolean;
+  eliminadaEn: string | null;
+  eliminadaMotivo: string;
 };
 export type RitResumen = Pick<Rit, "id" | "creadoEn" | "fecha" | "turno" | "gerencia" | "area" | "supervisor" | "nAsistentes" | "eecc" | "nContrato" | "rfs"> & {
   actividades: number;
@@ -72,10 +76,51 @@ export async function insertarRit(q: Q, r: RitInput, demo: boolean): Promise<num
   }
 }
 
-/** Cantidad de RIT reales y de demostración. */
-export async function contarRits(): Promise<{ reales: number; demo: number }> {
-  const [r] = await (await db()).query(`SELECT COUNT(*) FILTER (WHERE NOT demo)::int AS reales, COUNT(*) FILTER (WHERE demo)::int AS demo FROM rit`);
-  return { reales: Number(r.reales), demo: Number(r.demo) };
+/** Cantidad de RIT reales (vigentes), de demostración y eliminadas. */
+export async function contarRits(): Promise<{ reales: number; demo: number; eliminadas: number }> {
+  const [r] = await (await db()).query(
+    `SELECT COUNT(*) FILTER (WHERE NOT demo AND NOT eliminada)::int AS reales,
+            COUNT(*) FILTER (WHERE demo AND NOT eliminada)::int AS demo,
+            COUNT(*) FILTER (WHERE eliminada)::int AS eliminadas
+       FROM rit`,
+  );
+  return { reales: Number(r.reales), demo: Number(r.demo), eliminadas: Number(r.eliminadas) };
+}
+
+/** Elimina una RIT (baja lógica): deja de contar en el panel y en el Excel, y se puede restaurar. */
+export async function eliminarRit(id: number, motivo: string): Promise<boolean> {
+  const rows = await (await db()).query(
+    `UPDATE rit SET eliminada = true, eliminada_en = now(), eliminada_motivo = $2 WHERE id = $1 AND NOT eliminada RETURNING id`,
+    [id, motivo.trim().slice(0, 500)],
+  );
+  return rows.length > 0;
+}
+
+/** Devuelve al panel una RIT eliminada. */
+export async function restaurarRit(id: number): Promise<boolean> {
+  const rows = await (await db()).query(
+    `UPDATE rit SET eliminada = false, eliminada_en = NULL, eliminada_motivo = '' WHERE id = $1 AND eliminada RETURNING id`,
+    [id],
+  );
+  return rows.length > 0;
+}
+
+/** Últimas RIT eliminadas, para que el administrador pueda restaurarlas. */
+export async function listarEliminadas(limit = 20) {
+  const rows = await (await db()).query(
+    `SELECT id, fecha, area, supervisor, eecc, demo, eliminada_en, eliminada_motivo
+       FROM rit WHERE eliminada ORDER BY eliminada_en DESC NULLS LAST LIMIT ${Number(limit)}`,
+  );
+  return rows.map((r) => ({
+    id: Number(r.id),
+    fecha: iso(r.fecha)!,
+    area: String(r.area),
+    supervisor: String(r.supervisor),
+    eecc: String(r.eecc),
+    demo: r.demo === true,
+    eliminadaEn: r.eliminada_en ? new Date(r.eliminada_en as string).toISOString() : null,
+    motivo: String(r.eliminada_motivo ?? ""),
+  }));
 }
 
 /** Borra todas las RIT reales (para partir el piloto sin las pruebas). No toca las de demostración. */
@@ -124,6 +169,9 @@ export async function obtenerRit(id: number): Promise<Rit | null> {
     aportes: aps.map((x) => ({ propuesta: String(x.propuesta), responsable: String(x.responsable), fecha: iso(x.fecha) })),
     reconocimientos: rcs.map((x) => ({ quien: String(x.quien), motivo: String(x.motivo) })),
     demo: r.demo === true,
+    eliminada: r.eliminada === true,
+    eliminadaEn: r.eliminada_en ? new Date(r.eliminada_en as string).toISOString() : null,
+    eliminadaMotivo: String(r.eliminada_motivo ?? ""),
   };
 }
 
@@ -135,6 +183,7 @@ function where(f: Filtros) {
     conds.push(sql.replace("?", `$${params.length}`));
   };
   add("r.demo = ?", f.vista === "demo");
+  conds.push("NOT r.eliminada");
   if (f.desde) add("r.fecha >= ?", f.desde);
   if (f.hasta) add("r.fecha <= ?", f.hasta);
   if (f.turno) add("r.turno = ?", f.turno);
@@ -221,8 +270,8 @@ export async function estadisticas(f: Filtros) {
 
 export async function opcionesFiltro(demo = false) {
   const d = await db();
-  const ger = await d.query<{ v: string }>(`SELECT DISTINCT gerencia AS v FROM rit WHERE demo = $1 ORDER BY 1`, [demo]);
-  const ee = await d.query<{ v: string }>(`SELECT DISTINCT (CASE WHEN r.eecc = '' OR UPPER(r.eecc) LIKE 'CODELCO%' THEN 'CODELCO' ELSE r.eecc END) AS v FROM rit r WHERE r.demo = $1 ORDER BY 1`, [demo]);
+  const ger = await d.query<{ v: string }>(`SELECT DISTINCT gerencia AS v FROM rit WHERE demo = $1 AND NOT eliminada ORDER BY 1`, [demo]);
+  const ee = await d.query<{ v: string }>(`SELECT DISTINCT (CASE WHEN r.eecc = '' OR UPPER(r.eecc) LIKE 'CODELCO%' THEN 'CODELCO' ELSE r.eecc END) AS v FROM rit r WHERE r.demo = $1 AND NOT r.eliminada ORDER BY 1`, [demo]);
   return { gerencias: ger.map((x) => x.v), eecc: ee.map((x) => x.v) };
 }
 

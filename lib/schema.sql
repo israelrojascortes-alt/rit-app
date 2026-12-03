@@ -19,6 +19,11 @@ ALTER TABLE rit ADD COLUMN IF NOT EXISTS turno CHAR(1) NOT NULL DEFAULT 'A';
 -- RIT ficticias del panel de demostración (nunca se mezclan con las reales).
 ALTER TABLE rit ADD COLUMN IF NOT EXISTS demo BOOLEAN NOT NULL DEFAULT false;
 CREATE INDEX IF NOT EXISTS rit_demo_idx ON rit (demo, fecha);
+-- Eliminación: baja lógica. La RIT deja de aparecer en el panel y en el Excel, pero se puede restaurar.
+ALTER TABLE rit ADD COLUMN IF NOT EXISTS eliminada BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE rit ADD COLUMN IF NOT EXISTS eliminada_en TIMESTAMPTZ;
+ALTER TABLE rit ADD COLUMN IF NOT EXISTS eliminada_motivo TEXT NOT NULL DEFAULT '';
+CREATE INDEX IF NOT EXISTS rit_eliminada_idx ON rit (eliminada);
 CREATE INDEX IF NOT EXISTS rit_fecha_idx ON rit (fecha);
 CREATE INDEX IF NOT EXISTS rit_eecc_idx ON rit (eecc);
 
@@ -85,6 +90,20 @@ CREATE TABLE IF NOT EXISTS catalogo (
   servicio          TEXT NOT NULL DEFAULT '',
   UNIQUE (tipo, clave)
 );
+
+-- Solicitudes de eliminación hechas por los usuarios: se eliminan solo cuando el administrador aprueba.
+CREATE TABLE IF NOT EXISTS solicitud_baja (
+  id           SERIAL PRIMARY KEY,
+  rit_id       INTEGER     NOT NULL REFERENCES rit(id) ON DELETE CASCADE,
+  solicitante  TEXT        NOT NULL,
+  motivo       TEXT        NOT NULL,
+  estado       TEXT        NOT NULL DEFAULT 'pendiente' CHECK (estado IN ('pendiente', 'aprobada', 'rechazada')),
+  creado_en    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  resuelto_en  TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS solicitud_baja_estado_idx ON solicitud_baja (estado, creado_en DESC);
+-- Una sola solicitud pendiente por RIT.
+CREATE UNIQUE INDEX IF NOT EXISTS solicitud_baja_pendiente_idx ON solicitud_baja (rit_id) WHERE estado = 'pendiente';
 
 -- Ajustes del administrador (p. ej. panel de demostración activo).
 CREATE TABLE IF NOT EXISTS ajustes (
