@@ -144,6 +144,12 @@ export function Proyector({ codigo }: { codigo: string }) {
     <div className="flex h-[100dvh] flex-col bg-[#2B2B2B] text-white">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b-4 border-naranjo bg-grafito px-4 py-2">
         <div className="flex items-center gap-3">
+          <a href="/vivo" onClick={() => document.fullscreenElement && document.exitFullscreen().catch(() => {})} className="flex items-center gap-1.5 rounded-md bg-white/10 px-3 py-1.5 text-sm font-semibold hover:bg-white/20" title="Volver a la pantalla anterior">
+            <span aria-hidden>←</span> Volver
+          </a>
+          <a href="/" onClick={() => document.fullscreenElement && document.exitFullscreen().catch(() => {})} className="rounded-md bg-white/10 px-3 py-1.5 text-sm font-semibold hover:bg-white/20" title="Ir a la pantalla principal">
+            Inicio
+          </a>
           <img src="/logos/codelco.png" alt="Codelco" className="h-8 w-auto rounded bg-white p-0.5" />
           <div className="leading-tight">
             <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-white/70">RIT en vivo · Radomiro Tomic</p>

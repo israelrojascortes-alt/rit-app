@@ -3,13 +3,8 @@ import Link from "next/link";
 import { esDemo } from "@/lib/demo";
 import { InstallApp } from "./InstallApp";
 import { Pendientes } from "./Pendientes";
+import { BarraInferior, PestanasMenu } from "./Navegacion";
 
-const NAV = [
-  { href: "/rit/nueva", label: "Nueva RIT" },
-  { href: "/panel", label: "Panel GSSO" },
-  { href: "/guia", label: "Guía RF" },
-  { href: "/preguntas", label: "Preguntas" },
-];
 
 export function Shell({ title, eyebrow, actions, ancho = false, children }: { title: string; eyebrow?: string; actions?: React.ReactNode; ancho?: boolean; children: React.ReactNode }) {
   const w = ancho ? "max-w-[1680px]" : "max-w-6xl";
@@ -31,16 +26,10 @@ export function Shell({ title, eyebrow, actions, ancho = false, children }: { ti
             </span>
           </Link>
           <div className="flex items-center gap-2">
-          <nav className="hidden gap-1 md:flex">
-            {[...NAV, { href: "/configuracion", label: "Configuración" }].map((n) => (
-              <Link key={n.href} href={n.href} className="rounded-lg px-3 py-2 text-sm font-semibold text-grafito hover:bg-grafito-claro">
-                {n.label}
-              </Link>
-            ))}
-          </nav>
           <InstallApp />
           </div>
         </div>
+        <PestanasMenu ancho={w} />
       </header>
       <Pendientes />
       <div className="bg-naranjo text-white print:hidden">
@@ -53,13 +42,7 @@ export function Shell({ title, eyebrow, actions, ancho = false, children }: { ti
         </div>
       </div>
       <main className={`mx-auto w-full ${w} flex-1 px-4 py-5 sm:px-6`}>{children}</main>
-      <nav className="sticky bottom-0 grid grid-cols-4 border-t border-grafito-linea bg-white md:hidden print:hidden">
-        {NAV.map((n) => (
-          <Link key={n.href} href={n.href} className="px-1 py-3 text-center text-[12px] font-semibold text-grafito">
-            {n.label}
-          </Link>
-        ))}
-      </nav>
+      <BarraInferior />
       <footer className="hidden border-t-4 border-naranjo bg-white md:block print:hidden">
         <div className={`mx-auto flex ${w} items-center justify-between gap-4 px-6 py-3 text-xs text-grafito-medio`}>
           <div className="flex items-center gap-5">

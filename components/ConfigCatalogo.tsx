@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { TIPOS, type Catalogo, type ItemCatalogo, type TipoCatalogo } from "@/lib/catalogo-tipos";
+import { TIPOS, subcontrato, type Catalogo, type ItemCatalogo, type TipoCatalogo } from "@/lib/catalogo-tipos";
 
 const LISTA: Record<TipoCatalogo, keyof Catalogo> = { gerencia: "gerencias", superintendencia: "superintendencias", eecc: "eecc", contrato: "contratos" };
 const MAX_FILAS = 150;
@@ -54,7 +54,7 @@ export function ConfigCatalogo({ inicial }: { inicial: Catalogo }) {
     const fd = new FormData();
     fd.append("archivo", file);
     const d = await llamar(fetch("/api/catalogo/importar", { method: "POST", body: fd }), "Planilla importada.");
-    if (d?.contratos !== undefined) setMsg({ ok: true, t: `Planilla importada: ${d.contratos} contratos acreditados leídos de la hoja «${d.hoja}».` });
+    if (d?.contratos !== undefined) setMsg({ ok: true, t: `Planilla importada: ${d.contratos} contratos acreditados y ${d.subcontratos ?? 0} subcontratos (SC/SE).` });
   };
 
   const def = TIPOS.find((t) => t.tipo === tipo)!;
@@ -65,7 +65,7 @@ export function ConfigCatalogo({ inicial }: { inicial: Catalogo }) {
       <section className="card flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="section-title">Actualizar desde la planilla de dotaciones</h2>
-          <p className="text-sm text-grafito-medio">Suba el Excel «Dotaciones acreditadas». Se leen solo los contratos acreditados (gerencia, superintendencia, empresa, contrato y servicio); no se guardan datos de trabajadores.</p>
+          <p className="text-sm text-grafito-medio">Suba el Excel «Dotaciones acreditadas». Se leen los contratos acreditados (gerencia, superintendencia, empresa, contrato y servicio) y sus subcontratos SC/SE; no se guardan datos de trabajadores.</p>
         </div>
         <label className={`btn-dark shrink-0 cursor-pointer ${ocupado ? "opacity-60" : ""}`}>
           Subir planilla .xlsx
@@ -107,7 +107,7 @@ export function ConfigCatalogo({ inicial }: { inicial: Catalogo }) {
             <label><span className="label">Empresa colaboradora (EECC)</span>
               <input className="input" list="cfg-eecc" value={nuevo.empresa} onChange={(e) => setNuevo({ ...nuevo, empresa: e.target.value })} />
             </label>
-            <label className="sm:col-span-2 lg:col-span-3"><span className="label">Nombre del servicio</span>
+            <label className="sm:col-span-2 lg:col-span-3"><span className="label">Servicio del contrato</span>
               <input className="input" value={nuevo.servicio} onChange={(e) => setNuevo({ ...nuevo, servicio: e.target.value })} />
             </label>
           </>
@@ -137,7 +137,12 @@ export function ConfigCatalogo({ inicial }: { inicial: Catalogo }) {
               {filtrados.length === 0 && <tr><td colSpan={6} className="py-6 text-center text-grafito-medio">Sin resultados.</td></tr>}
               {filtrados.slice(0, MAX_FILAS).map((i) => (
                 <tr key={i.id} className="border-b border-grafito-linea align-top">
-                  <td className="py-2 pr-3 font-semibold">{i.valor}</td>
+                  <td className="py-2 pr-3 font-semibold">
+                    {i.valor}
+                    {tipo === "contrato" && subcontrato(i.valor) && (
+                      <span className="block text-xs font-normal text-grafito-medio">{subcontrato(i.valor)!.nombre} de {cat.contratos.find((c) => c.valor === subcontrato(i.valor)!.madre)?.empresa || subcontrato(i.valor)!.madre}</span>
+                    )}
+                  </td>
                   {conGerencia && <td className="pr-3">{i.gerencia}</td>}
                   {tipo === "contrato" && <><td className="pr-3">{i.superintendencia}</td><td className="pr-3">{i.empresa}</td><td className="pr-3 text-xs text-grafito-medio">{i.servicio}</td></>}
                   <td className="text-right"><button type="button" className="text-xs font-semibold text-naranjo-oscuro underline" onClick={() => eliminar(i)} disabled={ocupado}>Quitar</button></td>
