@@ -3,6 +3,7 @@ import { Shell } from "@/components/Shell";
 
 const CARDS = [
   { href: "/rit/nueva", t: "Registrar RIT", d: "Llena la cartilla del turno desde el celular: elige el turno (A o B), marca los RF y registra hasta 6 actividades con su análisis de riesgo, viendo la cartilla en vivo.", cta: "Comenzar", primary: true },
+  { href: "/rit/nueva?prueba=1", t: "Practicar (no se guarda)", d: "Llena una RIT de prueba para aprender a usar la app. Se revisa igual que una real y se puede proyectar, pero no queda registrada ni aparece en el panel.", cta: "Practicar" },
   { href: "/panel", t: "Panel GSSO", d: "Seguimiento de las RIT enviadas por fecha, gerencia y empresa colaboradora (EECC), RF más declarados y actividades no preparadas.", cta: "Ver panel" },
   { href: "/guia", t: "Guía de consulta RF", d: "Evento top, energía y controles críticos preventivos (CCP) y mitigadores (CCM) de cada riesgo de fatalidad.", cta: "Consultar" },
   { href: "/vivo", t: "Proyectar en la sala", d: "Muestra la cartilla en grande en el proyector o la TV y ve en línea cómo se llena desde el celular, como una presentación compartida.", cta: "Abrir pantalla" },
