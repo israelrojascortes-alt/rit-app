@@ -14,3 +14,15 @@ export const TIPOS: { tipo: TipoCatalogo; plural: string; singular: string }[] =
   { tipo: "eecc", plural: "Empresas colaboradoras (EECC)", singular: "Empresa colaboradora" },
   { tipo: "contrato", plural: "Contratos", singular: "Contrato" },
 ];
+
+/** Empresa Codelco: se elige cuando la RIT es de personal propio (no lleva contrato). */
+export const CODELCO = "CODELCO";
+export const esCodelco = (s: string) => /^codelco\b/i.test(s.trim());
+
+/** Subcontratos: «SC05-4600031247» (subcontrato) o «SE01-…» (SSEE). Devuelve tipo y contrato madre. */
+export function subcontrato(codigo: string): { tipo: "SC" | "SE"; nombre: string; madre: string } | null {
+  const m = /^(SC|SE)\d*-(\S+)$/i.exec(codigo.trim());
+  if (!m) return null;
+  const tipo = m[1].toUpperCase() as "SC" | "SE";
+  return { tipo, nombre: tipo === "SC" ? "Subcontrato" : "SSEE", madre: m[2] };
+}

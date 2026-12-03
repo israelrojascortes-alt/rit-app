@@ -115,7 +115,7 @@ function where(f: Filtros) {
   if (f.hasta) add("r.fecha <= ?", f.hasta);
   if (f.turno) add("r.turno = ?", f.turno);
   if (f.gerencia) add("r.gerencia = ?", f.gerencia);
-  if (f.eecc) add("r.eecc = ?", f.eecc);
+  if (f.eecc) add("(CASE WHEN r.eecc = '' OR UPPER(r.eecc) LIKE 'CODELCO%' THEN 'CODELCO' ELSE r.eecc END) = ?", f.eecc);
   if (f.q) {
     params.push(`%${f.q}%`);
     const p = `$${params.length}`;
@@ -161,7 +161,7 @@ export async function estadisticas(f: Filtros) {
   const [tot] = await d.query(
     `SELECT COUNT(DISTINCT r.id)::int AS rits,
             COALESCE(SUM(r.n_asistentes), 0)::int AS asistentes_raw,
-            COUNT(DISTINCT NULLIF(r.eecc, ''))::int AS eecc
+            COUNT(DISTINCT NULLIF((CASE WHEN r.eecc = '' OR UPPER(r.eecc) LIKE 'CODELCO%' THEN 'CODELCO' ELSE r.eecc END), 'CODELCO'))::int AS eecc
        FROM rit r ${w.sql}`,
     w.params,
   );
@@ -180,7 +180,7 @@ export async function estadisticas(f: Filtros) {
     w.params,
   );
   const porEecc = await d.query<{ eecc: string; n: number }>(
-    `SELECT COALESCE(NULLIF(r.eecc, ''), 'Codelco (personal propio)') AS eecc, COUNT(*)::int AS n FROM rit r ${w.sql} GROUP BY 1 ORDER BY n DESC, 1`,
+    `SELECT (CASE WHEN r.eecc = '' OR UPPER(r.eecc) LIKE 'CODELCO%' THEN 'CODELCO' ELSE r.eecc END) AS eecc, COUNT(*)::int AS n FROM rit r ${w.sql} GROUP BY 1 ORDER BY n DESC, 1`,
     w.params,
   );
   return {
@@ -198,7 +198,7 @@ export async function estadisticas(f: Filtros) {
 export async function opcionesFiltro() {
   const d = await db();
   const ger = await d.query<{ v: string }>(`SELECT DISTINCT gerencia AS v FROM rit ORDER BY 1`);
-  const ee = await d.query<{ v: string }>(`SELECT DISTINCT eecc AS v FROM rit WHERE eecc <> '' ORDER BY 1`);
+  const ee = await d.query<{ v: string }>(`SELECT DISTINCT (CASE WHEN r.eecc = '' OR UPPER(r.eecc) LIKE 'CODELCO%' THEN 'CODELCO' ELSE r.eecc END) AS v FROM rit r ORDER BY 1`);
   return { gerencias: ger.map((x) => x.v), eecc: ee.map((x) => x.v) };
 }
 
