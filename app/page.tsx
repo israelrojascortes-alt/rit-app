@@ -7,6 +7,7 @@ const CARDS = [
   { href: "/panel", t: "Panel GSSO", d: "Seguimiento de las RIT enviadas por fecha, gerencia y empresa colaboradora (EECC), RF más declarados y actividades no preparadas.", cta: "Ver panel" },
   { href: "/guia", t: "Guía de consulta RF", d: "Evento top, energía y controles críticos preventivos (CCP) y mitigadores (CCM) de cada riesgo de fatalidad.", cta: "Consultar" },
   { href: "/vivo", t: "Proyectar en la sala", d: "Muestra la cartilla en grande en el proyector o la TV y ve en línea cómo se llena desde el celular, como una presentación compartida.", cta: "Abrir pantalla" },
+  { href: "/manual", t: "Manual de uso", d: "Paso a paso para llenar, practicar, proyectar y descargar la RIT, y qué hacer si algo falla.", cta: "Leer manual" },
   { href: "/preguntas", t: "Preguntas frecuentes", d: "Criterios acordados con Seguridad: cuándo, quién y cómo se realiza la RIT.", cta: "Revisar" },
 ];
 
