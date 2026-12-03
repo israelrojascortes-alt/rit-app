@@ -30,6 +30,22 @@ const enAn = (i: number, j: number, c: string) => c.split(",").map((x) => `tr[da
 const ALFABETO = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 const nuevoCodigo = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), (n) => ALFABETO[n % ALFABETO.length]).join("");
 const VIVO_KEY = "rit-vivo-codigo";
+/** Identificador anónimo de este celular: la pantalla en vivo acepta cambios de un solo celular a la vez. */
+const idDispositivo = () => {
+  try {
+    let id = localStorage.getItem("rit-dispositivo");
+    if (!id) {
+      id = Array.from(crypto.getRandomValues(new Uint8Array(12)), (n) => (n % 36).toString(36)).join("");
+      localStorage.setItem("rit-dispositivo", id);
+    }
+    return id;
+  } catch {
+    return "sinalmacenamiento";
+  }
+};
+const soltarPantalla = (codigo: string) => {
+  fetch(`/api/vivo/${codigo}?dueno=${idDispositivo()}`, { method: "DELETE", keepalive: true }).catch(() => {});
+};
 
 const hoy = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 
@@ -79,10 +95,17 @@ export default function RitForm({ catalogo = CATALOGO_VACIO }: { catalogo?: Cata
   const [sync, setSync] = useState<"ok" | "enviando" | "error">("ok");
   const [codigoManual, setCodigoManual] = useState("");
   const [guardadaSinRed, setGuardadaSinRed] = useState(false);
+  // Pantalla tomada por otro celular: se avisa y este celular sigue sin proyectar.
+  const [ocupada, setOcupada] = useState<string | null>(null);
+  // Modo práctica: la RIT se valida y se puede proyectar, pero nunca se guarda.
+  const [prueba, setPrueba] = useState(false);
+  const [pruebaOk, setPruebaOk] = useState(false);
+  const claveBorrador = prueba ? "rit-borrador-prueba" : DRAFT_KEY;
 
   useEffect(() => {
     // Al escanear el QR de la pantalla se abre /rit/nueva?vivo=CÓDIGO: queda conectado a esa pantalla.
     const url = new URL(window.location.href);
+    if (url.searchParams.get("prueba") === "1") setPrueba(true);
     const desdeQr = (url.searchParams.get("vivo") ?? "").toUpperCase();
     if (CODIGO_RE.test(desdeQr)) {
       conectar(desdeQr);
@@ -93,11 +116,13 @@ export default function RitForm({ catalogo = CATALOGO_VACIO }: { catalogo?: Cata
     try { setCodigoVivo(localStorage.getItem(VIVO_KEY)); } catch {}
   }, []);
   const conectar = (c: string) => {
+    setOcupada(null);
     setCodigoVivo(c);
     try { localStorage.setItem(VIVO_KEY, c); } catch {}
   };
   const iniciarProyeccion = () => conectar(nuevoCodigo());
   const detenerProyeccion = () => {
+    if (codigoVivo) soltarPantalla(codigoVivo);
     setCodigoVivo(null);
     try { localStorage.removeItem(VIVO_KEY); } catch {}
   };
@@ -118,7 +143,8 @@ export default function RitForm({ catalogo = CATALOGO_VACIO }: { catalogo?: Cata
   // Borrador local: si se corta la señal en terreno, no se pierde lo escrito.
   useEffect(() => {
     try {
-      const raw = localStorage.getItem(DRAFT_KEY);
+      const esPrueba = new URL(window.location.href).searchParams.get("prueba") === "1";
+      const raw = localStorage.getItem(esPrueba ? "rit-borrador-prueba" : DRAFT_KEY);
       if (raw) setRit({ ...inicial(), ...JSON.parse(raw) });
     } catch {}
     setCargado(true);
@@ -126,9 +152,9 @@ export default function RitForm({ catalogo = CATALOGO_VACIO }: { catalogo?: Cata
   useEffect(() => {
     if (!cargado) return;
     try {
-      localStorage.setItem(DRAFT_KEY, JSON.stringify(rit));
+      localStorage.setItem(claveBorrador, JSON.stringify(rit));
     } catch {}
-  }, [rit, cargado]);
+  }, [rit, cargado, claveBorrador]);
 
   // Cada cambio (y el campo tocado) se envía a la pantalla medio segundo después de dejar de escribir.
   useEffect(() => {
@@ -136,14 +162,22 @@ export default function RitForm({ catalogo = CATALOGO_VACIO }: { catalogo?: Cata
     setSync("enviando");
     const t = setTimeout(async () => {
       try {
-        const r = await fetch(`/api/vivo/${codigoVivo}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ datos: rit, foco: foco?.sel ?? "" }) });
+        const r = await fetch(`/api/vivo/${codigoVivo}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ datos: { ...rit, _prueba: prueba }, foco: foco?.sel ?? "", dueno: idDispositivo() }) });
+        if (r.status === 409) {
+          // Otro celular ya controla esta pantalla: se desconecta este y se avisa.
+          setOcupada(codigoVivo);
+          setCodigoVivo(null);
+          try { localStorage.removeItem(VIVO_KEY); } catch {}
+          setSync("ok");
+          return;
+        }
         setSync(r.ok ? "ok" : "error");
       } catch {
         setSync("error");
       }
     }, 500);
     return () => clearTimeout(t);
-  }, [rit, foco, codigoVivo, cargado]);
+  }, [rit, foco, codigoVivo, cargado, prueba]);
 
   const set = <K extends keyof FormRit>(k: K, v: FormRit[K]) => setRit((r) => ({ ...r, [k]: v }));
   const turno = rit.turno || "";
@@ -274,6 +308,15 @@ export default function RitForm({ catalogo = CATALOGO_VACIO }: { catalogo?: Cata
       window.scrollTo({ top: 0, behavior: "smooth" });
       return;
     }
+    if (prueba) {
+      // Práctica: se valida igual que una RIT real, pero no se envía ni se guarda.
+      if (codigoVivo) soltarPantalla(codigoVivo);
+      setCodigoVivo(null);
+      try { localStorage.removeItem(VIVO_KEY); } catch {}
+      setPruebaOk(true);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
     if (!navigator.onLine) return guardarSinRed();
     setEnviando(true);
     try {
@@ -290,6 +333,9 @@ export default function RitForm({ catalogo = CATALOGO_VACIO }: { catalogo?: Cata
         return;
       }
       localStorage.removeItem(DRAFT_KEY);
+      // Enviada la RIT, este celular suelta la pantalla (la cartilla queda visible en la sala).
+      if (codigoVivo) soltarPantalla(codigoVivo);
+      try { localStorage.removeItem(VIVO_KEY); } catch {}
       router.push(`/rit/${data.id}?enviada=1`);
     } catch {
       setErrores(["No se pudo enviar la RIT. Quedó guardada como borrador en este equipo; intente nuevamente."]);
@@ -309,6 +355,32 @@ export default function RitForm({ catalogo = CATALOGO_VACIO }: { catalogo?: Cata
         <button type="button" className="sticky top-0 z-20 w-full rounded-b-xl bg-grafito-claro/95 py-2 text-xs font-bold text-naranjo-oscuro backdrop-blur xl:hidden" onClick={() => cambiarEnVivo(true)}>
           Mostrar cartilla en vivo
         </button>
+      )}
+      {prueba && !pruebaOk && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border-2 border-dashed border-amber-500 bg-amber-50 p-4 text-sm text-amber-900" role="status">
+          <div>
+            <p className="font-bold">Modo práctica · esta RIT no se guarda</p>
+            <p>Llénela para aprender a usar la app (puede proyectarla). Al final se revisa igual que una real, pero no queda registrada.</p>
+          </div>
+          <a href="/rit/nueva" className="btn-ghost whitespace-nowrap">Salir de la práctica</a>
+        </div>
+      )}
+      {pruebaOk && (
+        <div className="space-y-3 rounded-xl border border-ok bg-ok-claro p-4 text-sm text-ok" role="status">
+          <p className="text-base font-bold">¡Práctica completa! La RIT estaba bien llenada.</p>
+          <p>Como era de práctica, no se guardó ni aparece en el panel.</p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="btn-ghost" onClick={() => { localStorage.removeItem("rit-borrador-prueba"); auto.current = {}; setRit(inicial()); setPruebaOk(false); }}>Practicar otra vez</button>
+            <a href="/rit/nueva" className="btn-primary">Hacer una RIT real</a>
+          </div>
+        </div>
+      )}
+      {ocupada && (
+        <div className="rounded-xl border border-naranjo bg-naranjo-claro p-4 text-sm text-naranjo-oscuro" role="alert">
+          <p className="font-bold">La pantalla {ocupada} ya está conectada a otro celular.</p>
+          <p>Solo una persona puede llenar la RIT en cada pantalla. Puede seguir llenando la suya en este celular; no se mostrará en el proyector.</p>
+          <button type="button" className="mt-2 text-xs font-semibold underline" onClick={() => setOcupada(null)}>Entendido</button>
+        </div>
       )}
       {guardadaSinRed && (
         <div className="rounded-xl border border-ok bg-ok-claro p-4 text-sm text-ok" role="status">
@@ -542,10 +614,10 @@ export default function RitForm({ catalogo = CATALOGO_VACIO }: { catalogo?: Cata
               {codigoVivo ? (<><span className={`mr-1.5 inline-block h-2 w-2 rounded-full ${sync === "error" ? "bg-naranjo" : "animate-pulse bg-ok"}`} />{codigoVivo}</>) : "Proyectar"}
             </button>
             <button type="button" className="btn-ghost hidden whitespace-nowrap sm:inline-flex xl:hidden" onClick={() => setVerPrevia(true)}>Ver cartilla</button>
-            <button type="button" className="btn-ghost hidden sm:inline-flex" onClick={() => { if (confirm("¿Borrar todo y comenzar una RIT nueva?")) { localStorage.removeItem(DRAFT_KEY); auto.current = {}; setRit(inicial()); } }}>
+            <button type="button" className="btn-ghost hidden sm:inline-flex" onClick={() => { if (confirm("¿Borrar todo y comenzar una RIT nueva?")) { localStorage.removeItem(claveBorrador); auto.current = {}; setRit(inicial()); setPruebaOk(false); } }}>
               Limpiar
             </button>
-            <button type="button" className="btn-primary whitespace-nowrap" disabled={enviando} onClick={enviar}>{enviando ? "Enviando…" : "Enviar RIT"}</button>
+            <button type="button" className="btn-primary whitespace-nowrap" disabled={enviando} onClick={enviar}>{enviando ? "Enviando…" : prueba ? "Revisar práctica" : "Enviar RIT"}</button>
           </div>
         </div>
       </div>
@@ -579,6 +651,7 @@ export default function RitForm({ catalogo = CATALOGO_VACIO }: { catalogo?: Cata
                   <p className="mt-2 text-xs font-bold uppercase tracking-[0.16em] text-grafito-medio">Código</p>
                   <p className="font-mono text-4xl font-bold tracking-[0.3em] text-naranjo">{codigoVivo}</p>
                 </div>
+                <p className="rounded-lg bg-grafito-claro px-3 py-2 text-xs text-grafito-medio">Mientras proyecta, solo este celular puede modificar la cartilla en esa pantalla. Al enviar la RIT o detener la proyección, la pantalla queda libre.</p>
                 <p className="flex items-center gap-2 text-sm">
                   <span className={`h-2.5 w-2.5 rounded-full ${sync === "error" ? "bg-naranjo" : "animate-pulse bg-ok"}`} />
                   {sync === "error" ? "No se pudo enviar el último cambio; se reintentará con el próximo." : sync === "enviando" ? "Enviando cambios…" : "Proyectando: los cambios se ven en la pantalla."}

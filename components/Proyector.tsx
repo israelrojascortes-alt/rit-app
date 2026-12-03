@@ -66,6 +66,9 @@ export function Proyector({ codigo }: { codigo: string }) {
   // Enlace que abre el formulario en el celular ya conectado a esta pantalla (se lee con el QR).
   const [enlace, setEnlace] = useState("");
   const [verQr, setVerQr] = useState(false);
+  // libre: ningún celular controla la pantalla; práctica: la RIT que se muestra no se guardará.
+  const [libre, setLibre] = useState(true);
+  const [practica, setPractica] = useState(false);
   useEffect(() => setEnlace(`${window.location.origin}/rit/nueva?vivo=${codigo}`), [codigo]);
 
   // Consulta el borrador cada ~1 s (más lento si la pestaña no está visible).
@@ -80,7 +83,9 @@ export function Proyector({ codigo }: { codigo: string }) {
           const d = await r.json();
           setEstado("conectado");
           setActualizado(d.actualizado);
+          setLibre(Boolean(d.libre));
           if (!d.sinCambios) {
+            setPractica(Boolean(d.datos?._prueba));
             version.current = d.version;
             setRit(normalizar(d.datos ?? {}));
             setFoco(d.foco ?? "");
@@ -138,7 +143,7 @@ export function Proyector({ codigo }: { codigo: string }) {
 
   const punto = estado === "conectado" ? "bg-ok" : estado === "sin-red" ? "bg-naranjo" : "bg-white/50";
   const texto =
-    estado === "conectado" ? `En vivo · actualizado ${hace(actualizado, ahora)}` : estado === "sin-red" ? "Sin conexión · reintentando…" : estado === "esperando" ? "Esperando al celular…" : "Conectando…";
+    estado === "conectado" && libre ? "Sin celular conectado · la pantalla está libre" : estado === "conectado" ? `En vivo · 1 celular conectado · actualizado ${hace(actualizado, ahora)}` : estado === "sin-red" ? "Sin conexión · reintentando…" : estado === "esperando" ? "Esperando al celular…" : "Conectando…";
 
   return (
     <div className="flex h-[100dvh] flex-col bg-[#2B2B2B] text-white">
@@ -178,6 +183,12 @@ export function Proyector({ codigo }: { codigo: string }) {
         </div>
       </header>
 
+      {rit && (
+        <div className={`flex flex-wrap items-center justify-center gap-x-4 gap-y-1 px-4 py-1.5 text-center text-sm font-semibold ${practica ? "bg-amber-400 text-grafito" : "bg-white/10 text-white/85"}`}>
+          {practica && <span className="uppercase tracking-[0.14em]">Modo práctica · esta RIT no se guarda</span>}
+          <span>{libre ? "Pantalla libre: escanee el QR de ingreso para llenar la próxima RIT" : "Solo una persona puede modificar la RIT en esta pantalla: el celular conectado"}</span>
+        </div>
+      )}
       <div ref={caja} className={`relative flex-1 ${ajuste === "ancho" ? "overflow-y-auto" : "overflow-hidden"}`}>
         {rit ? (
           <div className="mx-auto my-4" style={{ width: vista.w || undefined, height: vista.h || undefined }}>
@@ -198,6 +209,9 @@ export function Proyector({ codigo }: { codigo: string }) {
             <p className="max-w-xl text-white/80">
               Apunte la cámara del celular al código. Se abrirá <b>Nueva RIT</b> conectada a esta pantalla y la cartilla aparecerá aquí mientras se llena.
             </p>
+            <p className="max-w-xl rounded-lg border border-naranjo/60 bg-naranjo/15 px-4 py-2 font-semibold text-white">
+              Solo una persona puede llenar la RIT en esta pantalla: el primer celular que escanee el código. El resto del equipo la sigue aquí.
+            </p>
             <p className="text-sm text-white/60">
               Sin cámara: en el celular toque <b>Proyectar</b> → <b>Usar código</b> e ingrese <span className="font-mono font-bold tracking-[0.2em] text-naranjo">{codigo}</span>
             </p>
@@ -211,6 +225,7 @@ export function Proyector({ codigo }: { codigo: string }) {
             <p className="eyebrow">RIT en vivo · código <span className="font-mono text-naranjo">{codigo}</span></p>
             <Qr texto={enlace} className="h-[min(60vh,480px)] w-[min(60vh,480px)]" titulo="Código QR para abrir la RIT en el celular" />
             <p className="max-w-md text-sm text-grafito-medio">Escanee con el celular para abrir la RIT conectada a esta pantalla.</p>
+            <p className="max-w-md text-sm font-semibold text-naranjo-oscuro">{libre ? "La pantalla está libre: el próximo celular que escanee la tomará." : "Ya hay un celular conectado: otro celular no podrá modificar hasta que este envíe su RIT o detenga la proyección."}</p>
             <button type="button" className="btn-dark" onClick={() => setVerQr(false)}>Cerrar</button>
           </div>
         </div>
