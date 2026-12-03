@@ -16,6 +16,9 @@ CREATE TABLE IF NOT EXISTS rit (
   rfs              TEXT[]      NOT NULL DEFAULT '{}'
 );
 ALTER TABLE rit ADD COLUMN IF NOT EXISTS turno CHAR(1) NOT NULL DEFAULT 'A';
+-- RIT ficticias del panel de demostración (nunca se mezclan con las reales).
+ALTER TABLE rit ADD COLUMN IF NOT EXISTS demo BOOLEAN NOT NULL DEFAULT false;
+CREATE INDEX IF NOT EXISTS rit_demo_idx ON rit (demo, fecha);
 CREATE INDEX IF NOT EXISTS rit_fecha_idx ON rit (fecha);
 CREATE INDEX IF NOT EXISTS rit_eecc_idx ON rit (eecc);
 
@@ -81,4 +84,10 @@ CREATE TABLE IF NOT EXISTS catalogo (
   empresa           TEXT NOT NULL DEFAULT '',
   servicio          TEXT NOT NULL DEFAULT '',
   UNIQUE (tipo, clave)
+);
+
+-- Ajustes del administrador (p. ej. panel de demostración activo).
+CREATE TABLE IF NOT EXISTS ajustes (
+  clave  TEXT PRIMARY KEY,
+  valor  TEXT NOT NULL
 );

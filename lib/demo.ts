@@ -1,28 +1,23 @@
 import "server-only";
 import { db } from "./db";
-import { crearRit } from "./rit-repo";
-import { RF, RF_BY_CODE } from "./rf";
+import { RF_BY_CODE } from "./rf";
+import { obtenerCatalogo } from "./catalogo";
+import { leerAjuste, guardarAjuste } from "./ajustes";
 import type { RitInput, ActividadInput } from "./validacion";
 
-/** Modo demostración: DEMO_MODE=1. Muestra un aviso y carga RIT ficticias si la base está vacía. */
+/** Aviso de versión piloto en la parte superior (DEMO_MODE=1 en Vercel). */
 export const esDemo = () => process.env.DEMO_MODE === "1";
 
-const g = globalThis as unknown as { __ritDemo?: Promise<void> };
-
-export function asegurarDatosDemo(): Promise<void> {
-  if (!esDemo()) return Promise.resolve();
-  if (!g.__ritDemo) g.__ritDemo = sembrar().catch((e) => { g.__ritDemo = undefined; throw e; });
-  return g.__ritDemo;
-}
-
-// Generador determinista para que la demo se vea igual en cada despliegue
+// Generador pseudoaleatorio con semilla: la demostración se ve igual cada vez que se genera.
 function rng(seed: number) {
   return () => ((seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296);
 }
 
-const GERENCIAS = ["GMM", "GPRO", "GAD", "GSSO"];
-const EECC = ["Contratista Demo Norte", "Servicios Ejemplo Ltda.", "Montajes Prueba S.A.", "Mantención Ficticia SpA", ""];
-const AREAS = ["Taller camiones – bahía 3", "Chancado primario – CV-120", "Planta SX-EW – nave 2", "Rajo – fase 7", "Bodega central", "Lixiviación – pilas"];
+const AREAS = [
+  "Taller camiones – bahía 3", "Chancado primario – CV-120", "Planta SX-EW – nave 2", "Rajo – fase 7", "Bodega central",
+  "Lixiviación – pilas dinámicas", "Patio de chatarra", "Subestación eléctrica principal", "Correa overland", "Taller eléctrico",
+  "Campamento – casino", "Planta de ácido – estanques", "Acceso principal – garita", "Rajo – botadero norte", "Chancado secundario",
+];
 const ACTIVIDADES: [string, string][] = [
   ["Cambio de neumático de camión de extracción", "RF04"],
   ["Cambio de polines en correa transportadora con bloqueo", "RF09"],
@@ -34,55 +29,149 @@ const ACTIVIDADES: [string, string][] = [
   ["Ingreso a estanque para limpieza", "RF11"],
   ["Tránsito peatonal en área de carguío", "RF27"],
   ["Arrastre de equipo con tractor", "RF30"],
+  ["Mantención de bomba de impulsión con bloqueo de energías", "RF04"],
+  ["Soldadura en altura sobre estructura de nave", "RF02"],
+  ["Montaje de cañería con camión pluma", "RF03"],
+  ["Despeje de material derramado bajo correa", "RF09"],
+  ["Conducción de camión aljibe en rajo", "RF10"],
+  ["Cambio de luminarias en subestación", "RF01"],
+  ["Retiro de residuos peligrosos en bodega", "RF07"],
+  ["Operación de cargador frontal en botadero", "RF26"],
+];
+const PROPUESTAS = [
+  "Mejorar señalética en acceso peatonal",
+  "Agregar punto de bloqueo visible en tablero",
+  "Revisar iluminación nocturna del sector",
+  "Delimitar zona de exclusión de izaje con barrera física",
+  "Actualizar PTS de cambio de neumáticos",
+];
+const MOTIVOS = [
+  "Detuvo la tarea al detectar una condición insegura",
+  "Reportó un peligro en ZYGHT",
+  "Apoyó a un compañero nuevo en el análisis de riesgo",
+  "Verificó todos los bloqueos antes de intervenir",
 ];
 
-async function sembrar() {
-  const d = await db();
-  // Solo una instancia siembra (en Vercel puede haber varias a la vez): marca atómica
-  await d.query("CREATE TABLE IF NOT EXISTS demo_seed (id INTEGER PRIMARY KEY)");
-  // Versión 2 de los datos demo (RIT de un solo turno): reemplaza los datos demo anteriores
-  const marca = await d.query("INSERT INTO demo_seed (id) VALUES (2) ON CONFLICT DO NOTHING RETURNING id");
-  if (marca.length === 0) return;
-  await d.query("DELETE FROM rit");
-  const r = rng(2026);
+/** Borra la demostración anterior y crea RIT ficticias con las gerencias, empresas y contratos de las listas. */
+export async function generarDemo(cantidad = 150): Promise<number> {
+  const cat = await obtenerCatalogo();
+  const contratos = cat.contratos.filter((c) => c.empresa && c.gerencia);
+  const subs = contratos.filter((c) => /^(SC|SE)/i.test(c.valor));
+  const principales = contratos.filter((c) => !/^(SC|SE)/i.test(c.valor));
+  const gerencias = cat.gerencias.map((g) => g.valor);
+  const supsDe = (ger: string) => cat.superintendencias.filter((s) => s.gerencia === ger).map((s) => s.valor);
+  if (!principales.length || !gerencias.length) throw new Error("Primero cargue las listas de gerencias y contratos en Configuración.");
+
+  const r = rng(20261203);
   const pick = <T,>(a: T[]) => a[Math.floor(r() * a.length)];
-  const hoy = new Date();
-  for (let k = 0; k < 18; k++) {
-    const f = new Date(hoy.getTime() - Math.floor(k / 2) * 86400000);
+  const hoy = new Date(Date.now() - new Date().getTimezoneOffset() * 60000);
+  const supervisores = Array.from({ length: 24 }, (_, i) => `Supervisor Demo ${String(i + 1).padStart(2, "0")}`);
+
+  // Se arman todas las RIT en memoria y se guardan en pocas consultas (rápido aunque la base esté lejos).
+  const rits: RitInput[] = [];
+  for (let k = 0; k < cantidad; k++) {
+    const dias = Math.floor(Math.pow(r(), 1.3) * 45); // más RIT en los días recientes
+    const fecha = new Date(hoy.getTime() - dias * 86400000).toISOString().slice(0, 10);
+    const turno = r() < 0.5 ? "A" : "B";
+    const codelco = r() < 0.2;
+    const c = codelco ? null : r() < 0.15 && subs.length ? pick(subs) : pick(principales);
+    const gerencia = c?.gerencia || pick(gerencias);
+    const sup = c?.superintendencia || pick(supsDe(gerencia).concat(""));
     const actividades: ActividadInput[] = [];
-    const turno = k % 2 === 0 ? "A" : "B";
-    {
-      const cant = 2 + Math.floor(r() * 4);
-      for (let i = 0; i < cant; i++) {
-        const [desc, rf] = pick(ACTIVIDADES);
-        const ctrl = RF_BY_CODE[rf].controles;
-        const no = r() < 0.12;
-        actividades.push({
-          descripcion: desc,
-          instructivos: true, materiales: true, herramientas: !no, epp: true,
-          analisis: [{ rf, riesgo: RF_BY_CODE[rf].evento, consecuencia: "Lesión grave o fatal", controles: ctrl.slice(0, 2).map((c) => `${rf}-${c.code}`) }],
-        });
-      }
+    const cant = 1 + Math.floor(r() * 4);
+    for (let i = 0; i < cant; i++) {
+      const [desc, rf] = pick(ACTIVIDADES);
+      const info = RF_BY_CODE[rf];
+      const falta = r() < 0.1;
+      const item = Math.floor(r() * 4);
+      actividades.push({
+        descripcion: desc,
+        instructivos: !(falta && item === 0),
+        materiales: !(falta && item === 1),
+        herramientas: !(falta && item === 2),
+        epp: !(falta && item === 3),
+        analisis: info
+          ? [{ rf, riesgo: info.evento, consecuencia: "Lesión grave o fatal", controles: info.controles.slice(0, 2 + Math.floor(r() * 2)).map((x) => `${rf}-${x.code}`) }]
+          : [],
+      });
     }
-    const rfs = Array.from(new Set(actividades.flatMap((a) => a.analisis.map((x) => x.rf)))).sort();
-    if (r() < 0.4) rfs.push(pick(RF).code);
-    const input: RitInput = {
-      fecha: f.toISOString().slice(0, 10),
+    rits.push({
+      fecha,
       turno,
       centroTrabajo: "División Radomiro Tomic",
-      gerencia: pick(GERENCIAS),
-      superintendencia: "",
+      gerencia,
+      superintendencia: sup,
       area: pick(AREAS),
-      supervisor: `Supervisor Demo ${1 + Math.floor(r() * 9)}`,
-      nAsistentes: 4 + Math.floor(r() * 10),
-      eecc: pick(EECC),
-      nContrato: `46000${10000 + Math.floor(r() * 89999)}`,
-      nombreContrato: "Contrato de ejemplo",
-      rfs: Array.from(new Set(rfs)).sort(),
+      supervisor: pick(supervisores),
+      nAsistentes: 4 + Math.floor(r() * 14),
+      eecc: codelco ? "CODELCO" : c!.empresa,
+      nContrato: codelco ? "" : c!.valor,
+      nombreContrato: codelco ? "" : c!.servicio,
+      rfs: Array.from(new Set(actividades.flatMap((a) => a.analisis.map((x) => x.rf)))).sort(),
       actividades,
-      aportes: r() < 0.4 ? [{ propuesta: "Mejorar señalética en acceso peatonal", responsable: "Supervisor Demo", fecha: "" }] : [],
-      reconocimientos: r() < 0.3 ? [{ quien: "Trabajador Demo", motivo: "Detuvo la tarea al detectar una condición insegura" }] : [],
-    };
-    await crearRit(input);
+      aportes: r() < 0.25 ? [{ propuesta: pick(PROPUESTAS), responsable: "Supervisor Demo", fecha: "" }] : [],
+      reconocimientos: r() < 0.2 ? [{ quien: "Trabajador Demo", motivo: pick(MOTIVOS) }] : [],
+    });
   }
+
+  const d = await db();
+  await d.tx(async (q) => {
+    await q("DELETE FROM rit WHERE demo");
+    const ids = async (tabla: string, n: number) =>
+      (await q(`SELECT nextval(pg_get_serial_sequence('${tabla}', 'id'))::int AS id FROM generate_series(1, $1)`, [n])).map((x) => Number(x.id));
+    const idRit = await ids("rit", rits.length);
+    const filasRit = rits.map((x, i) => ({
+      id: idRit[i], fecha: x.fecha, turno: x.turno, centro_trabajo: x.centroTrabajo, gerencia: x.gerencia, superintendencia: x.superintendencia,
+      area: x.area, supervisor: x.supervisor, n_asistentes: x.nAsistentes, eecc: x.eecc, n_contrato: x.nContrato, nombre_contrato: x.nombreContrato, rfs: x.rfs,
+    }));
+    await q(
+      `INSERT INTO rit (id, fecha, turno, centro_trabajo, gerencia, superintendencia, area, supervisor, n_asistentes, eecc, n_contrato, nombre_contrato, rfs, demo)
+       SELECT id, fecha, turno, centro_trabajo, gerencia, superintendencia, area, supervisor, n_asistentes, eecc, n_contrato, nombre_contrato, rfs, true
+         FROM json_to_recordset($1::json) AS x(id int, fecha date, turno char(1), centro_trabajo text, gerencia text, superintendencia text, area text,
+              supervisor text, n_asistentes int, eecc text, n_contrato text, nombre_contrato text, rfs text[])`,
+      [JSON.stringify(filasRit)],
+    );
+    const acts = rits.flatMap((x, i) => x.actividades.map((a, k) => ({ rit_id: idRit[i], turno: x.turno, orden: k + 1, a })));
+    const idAct = await ids("actividad", acts.length);
+    await q(
+      `INSERT INTO actividad (id, rit_id, turno, orden, descripcion, instructivos, materiales, herramientas, epp)
+       SELECT id, rit_id, turno, orden, descripcion, instructivos, materiales, herramientas, epp
+         FROM json_to_recordset($1::json) AS x(id int, rit_id int, turno char(1), orden int, descripcion text, instructivos bool, materiales bool, herramientas bool, epp bool)`,
+      [JSON.stringify(acts.map((x, j) => ({ id: idAct[j], rit_id: x.rit_id, turno: x.turno, orden: x.orden, descripcion: x.a.descripcion, instructivos: x.a.instructivos, materiales: x.a.materiales, herramientas: x.a.herramientas, epp: x.a.epp })))],
+    );
+    const ans = acts.flatMap((x, j) => x.a.analisis.map((an, k) => ({ actividad_id: idAct[j], orden: k + 1, rf: an.rf, riesgo: an.riesgo, consecuencia: an.consecuencia, controles: an.controles })));
+    if (ans.length)
+      await q(
+        `INSERT INTO analisis (actividad_id, orden, rf, riesgo, consecuencia, controles)
+         SELECT actividad_id, orden, rf, riesgo, consecuencia, controles FROM json_to_recordset($1::json) AS x(actividad_id int, orden int, rf text, riesgo text, consecuencia text, controles text[])`,
+        [JSON.stringify(ans)],
+      );
+    const aps = rits.flatMap((x, i) => x.aportes.map((a) => ({ rit_id: idRit[i], propuesta: a.propuesta, responsable: a.responsable })));
+    if (aps.length)
+      await q(`INSERT INTO aporte (rit_id, propuesta, responsable) SELECT rit_id, propuesta, responsable FROM json_to_recordset($1::json) AS x(rit_id int, propuesta text, responsable text)`, [JSON.stringify(aps)]);
+    const rcs = rits.flatMap((x, i) => x.reconocimientos.map((c) => ({ rit_id: idRit[i], quien: c.quien, motivo: c.motivo })));
+    if (rcs.length)
+      await q(`INSERT INTO reconocimiento (rit_id, quien, motivo) SELECT rit_id, quien, motivo FROM json_to_recordset($1::json) AS x(rit_id int, quien text, motivo text)`, [JSON.stringify(rcs)]);
+  });
+  const creadas = rits.length;
+  return creadas;
+}
+
+const g = globalThis as unknown as { __ritLimpieza?: Promise<void> };
+
+/**
+ * Una sola vez: quita las RIT ficticias de la primera versión (con «Supervisor Demo»),
+ * que se habían guardado junto a las reales antes de existir el panel de demostración.
+ */
+export function limpiarDemoAntigua(): Promise<void> {
+  if (!g.__ritLimpieza)
+    g.__ritLimpieza = (async () => {
+      if ((await leerAjuste("limpieza_demo_v1")) === "1") return;
+      await (await db()).query("DELETE FROM rit WHERE NOT demo AND supervisor LIKE 'Supervisor Demo %'");
+      await guardarAjuste("limpieza_demo_v1", "1");
+    })().catch((e) => {
+      g.__ritLimpieza = undefined;
+      throw e;
+    });
+  return g.__ritLimpieza;
 }

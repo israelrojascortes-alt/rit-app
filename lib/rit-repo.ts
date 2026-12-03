@@ -22,27 +22,37 @@ export type Rit = {
   actividades: Actividad[];
   aportes: { propuesta: string; responsable: string; fecha: string | null }[];
   reconocimientos: { quien: string; motivo: string }[];
+  /** RIT ficticia del panel de demostración. */
+  demo: boolean;
 };
 export type RitResumen = Pick<Rit, "id" | "creadoEn" | "fecha" | "turno" | "gerencia" | "area" | "supervisor" | "nAsistentes" | "eecc" | "nContrato" | "rfs"> & {
   actividades: number;
   noPreparadas: number;
 };
 
-export type Filtros = { desde?: string; hasta?: string; turno?: string; gerencia?: string; eecc?: string; q?: string };
+/** vista "demo": panel de demostración (RIT ficticias); sin vista: datos reales. */
+export type Filtros = { desde?: string; hasta?: string; turno?: string; gerencia?: string; eecc?: string; q?: string; vista?: "demo" };
 
 const iso = (d: unknown) => (d instanceof Date ? d.toISOString().slice(0, 10) : d ? String(d).slice(0, 10) : null);
 
+type Q = (sql: string, params?: unknown[]) => Promise<Record<string, unknown>[]>;
+
 export async function crearRit(r: RitInput): Promise<number> {
-  const d = await db();
-  return d.tx(async (q) => {
-    const [{ id }] = await q<{ id: number }>(
-      `INSERT INTO rit (fecha, turno, centro_trabajo, gerencia, superintendencia, area, supervisor, n_asistentes, eecc, n_contrato, nombre_contrato, rfs)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id`,
-      [r.fecha, r.turno, r.centroTrabajo, r.gerencia, r.superintendencia, r.area, r.supervisor, r.nAsistentes, r.eecc, r.nContrato, r.nombreContrato, r.rfs],
+  return (await db()).tx((q) => insertarRit(q, r, false));
+}
+
+/** Inserta una RIT dentro de una transacción ya abierta (también la usa el generador de demostración). */
+export async function insertarRit(q: Q, r: RitInput, demo: boolean): Promise<number> {
+  {
+    const [{ id: idRaw }] = await q(
+      `INSERT INTO rit (fecha, turno, centro_trabajo, gerencia, superintendencia, area, supervisor, n_asistentes, eecc, n_contrato, nombre_contrato, rfs, demo)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id`,
+      [r.fecha, r.turno, r.centroTrabajo, r.gerencia, r.superintendencia, r.area, r.supervisor, r.nAsistentes, r.eecc, r.nContrato, r.nombreContrato, r.rfs, demo],
     );
+    const id = Number(idRaw);
     let orden = 0;
     for (const a of r.actividades) {
-      const [{ id: actId }] = await q<{ id: number }>(
+      const [{ id: actId }] = await q(
         `INSERT INTO actividad (rit_id, turno, orden, descripcion, instructivos, materiales, herramientas, epp)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,
         [id, r.turno, ++orden, a.descripcion, a.instructivos, a.materiales, a.herramientas, a.epp],
@@ -59,7 +69,19 @@ export async function crearRit(r: RitInput): Promise<number> {
       await q(`INSERT INTO aporte (rit_id, propuesta, responsable, fecha) VALUES ($1,$2,$3,$4)`, [id, ap.propuesta, ap.responsable, ap.fecha || null]);
     for (const rc of r.reconocimientos) await q(`INSERT INTO reconocimiento (rit_id, quien, motivo) VALUES ($1,$2,$3)`, [id, rc.quien, rc.motivo]);
     return id;
-  });
+  }
+}
+
+/** Cantidad de RIT reales y de demostración. */
+export async function contarRits(): Promise<{ reales: number; demo: number }> {
+  const [r] = await (await db()).query(`SELECT COUNT(*) FILTER (WHERE NOT demo)::int AS reales, COUNT(*) FILTER (WHERE demo)::int AS demo FROM rit`);
+  return { reales: Number(r.reales), demo: Number(r.demo) };
+}
+
+/** Borra todas las RIT reales (para partir el piloto sin las pruebas). No toca las de demostración. */
+export async function borrarRitsReales(): Promise<number> {
+  const rows = await (await db()).query(`DELETE FROM rit WHERE NOT demo RETURNING id`);
+  return rows.length;
 }
 
 export async function obtenerRit(id: number): Promise<Rit | null> {
@@ -101,6 +123,7 @@ export async function obtenerRit(id: number): Promise<Rit | null> {
     })),
     aportes: aps.map((x) => ({ propuesta: String(x.propuesta), responsable: String(x.responsable), fecha: iso(x.fecha) })),
     reconocimientos: rcs.map((x) => ({ quien: String(x.quien), motivo: String(x.motivo) })),
+    demo: r.demo === true,
   };
 }
 
@@ -111,6 +134,7 @@ function where(f: Filtros) {
     params.push(v);
     conds.push(sql.replace("?", `$${params.length}`));
   };
+  add("r.demo = ?", f.vista === "demo");
   if (f.desde) add("r.fecha >= ?", f.desde);
   if (f.hasta) add("r.fecha <= ?", f.hasta);
   if (f.turno) add("r.turno = ?", f.turno);
@@ -195,10 +219,10 @@ export async function estadisticas(f: Filtros) {
   };
 }
 
-export async function opcionesFiltro() {
+export async function opcionesFiltro(demo = false) {
   const d = await db();
-  const ger = await d.query<{ v: string }>(`SELECT DISTINCT gerencia AS v FROM rit ORDER BY 1`);
-  const ee = await d.query<{ v: string }>(`SELECT DISTINCT (CASE WHEN r.eecc = '' OR UPPER(r.eecc) LIKE 'CODELCO%' THEN 'CODELCO' ELSE r.eecc END) AS v FROM rit r ORDER BY 1`);
+  const ger = await d.query<{ v: string }>(`SELECT DISTINCT gerencia AS v FROM rit WHERE demo = $1 ORDER BY 1`, [demo]);
+  const ee = await d.query<{ v: string }>(`SELECT DISTINCT (CASE WHEN r.eecc = '' OR UPPER(r.eecc) LIKE 'CODELCO%' THEN 'CODELCO' ELSE r.eecc END) AS v FROM rit r WHERE r.demo = $1 ORDER BY 1`, [demo]);
   return { gerencias: ger.map((x) => x.v), eecc: ee.map((x) => x.v) };
 }
 
