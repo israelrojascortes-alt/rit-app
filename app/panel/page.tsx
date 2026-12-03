@@ -3,7 +3,9 @@ import { Shell } from "@/components/Shell";
 import { estadisticas, listarRits, opcionesFiltro } from "@/lib/rit-repo";
 import { filtrosDe, qs } from "@/lib/filtros";
 import { RF_BY_CODE } from "@/lib/rf";
-import { asegurarDatosDemo } from "@/lib/demo";
+import { limpiarDemoAntigua } from "@/lib/demo";
+import { panelDemoActivo } from "@/lib/ajustes";
+import { SoloAdmin } from "@/components/SoloAdmin";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Panel GSSO" };
@@ -16,10 +18,14 @@ const dia = (offset = 0) => {
 };
 
 export default async function Panel({ searchParams }: { searchParams: Record<string, string | undefined> }) {
-  await asegurarDatosDemo();
+  await limpiarDemoAntigua().catch(() => {});
+  const demoActivo = await panelDemoActivo();
   const f = filtrosDe(searchParams);
+  // La vista de demostración solo existe mientras el administrador la tenga activa.
+  if (!demoActivo) f.vista = undefined;
+  const esVistaDemo = f.vista === "demo";
   if (!f.desde && !f.hasta) { f.desde = dia(-29); f.hasta = dia(0); }
-  const [st, lista, op, hoy] = await Promise.all([estadisticas(f), listarRits(f), opcionesFiltro(), estadisticas({ ...f, desde: dia(0), hasta: dia(0) })]);
+  const [st, lista, op, hoy] = await Promise.all([estadisticas(f), listarRits(f), opcionesFiltro(esVistaDemo), estadisticas({ ...f, desde: dia(0), hasta: dia(0) })]);
   const maxRf = Math.max(1, ...st.rf.map((r) => r.n));
   const maxEecc = Math.max(1, ...st.porEecc.map((e) => e.n));
   const pctNo = st.actividades ? Math.round((st.noPreparadas / st.actividades) * 100) : 0;
@@ -36,10 +42,20 @@ export default async function Panel({ searchParams }: { searchParams: Record<str
   return (
     <Shell
       eyebrow="Gerencia de Seguridad y Salud Ocupacional"
-      title="Panel de seguimiento RIT"
-      actions={<div className="flex flex-wrap gap-2"><Link href="/configuracion" className="btn bg-white/15 text-white ring-1 ring-white/60 hover:bg-white/25">Configurar listas</Link><a href={`/api/export?${qs(f)}`} className="btn bg-white text-naranjo hover:bg-naranjo-claro">Exportar Excel</a></div>}
+      title={esVistaDemo ? "Panel de seguimiento RIT · Demostración" : "Panel de seguimiento RIT"}
+      actions={<div className="flex flex-wrap gap-2"><SoloAdmin><Link href="/configuracion" className="btn bg-white/15 text-white ring-1 ring-white/60 hover:bg-white/25">Configurar listas</Link></SoloAdmin><a href={`/api/export?${qs(f)}`} className="btn bg-white text-naranjo hover:bg-naranjo-claro">Exportar Excel</a></div>}
     >
-      <form className="card mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-[150px_150px_110px_1fr_1fr_1fr_auto]" method="get">
+      {demoActivo && (
+        <div className="mb-4 flex flex-wrap items-center gap-3">
+          <div className="inline-flex rounded-lg bg-white p-1 ring-1 ring-grafito-linea" role="tablist" aria-label="Datos del panel">
+            <Link href="/panel" role="tab" aria-selected={!esVistaDemo} className={`rounded-md px-4 py-2 text-sm font-bold ${!esVistaDemo ? "bg-grafito text-white" : "text-grafito hover:bg-grafito-claro"}`}>Datos reales</Link>
+            <Link href="/panel?vista=demo" role="tab" aria-selected={esVistaDemo} className={`rounded-md px-4 py-2 text-sm font-bold ${esVistaDemo ? "bg-amber-400 text-grafito" : "text-grafito hover:bg-grafito-claro"}`}>Demostración</Link>
+          </div>
+          {esVistaDemo && <p className="text-sm font-semibold text-amber-800">Datos ficticios para mostrar el piloto · no corresponden a RIT reales</p>}
+        </div>
+      )}
+      <form className={`card mb-5 grid ${esVistaDemo ? "ring-2 ring-amber-400" : ""} gap-3 sm:grid-cols-2 lg:grid-cols-[150px_150px_110px_1fr_1fr_1fr_auto]`} method="get">
+        {esVistaDemo && <input type="hidden" name="vista" value="demo" />}
         <label><span className="label">Desde</span><input type="date" name="desde" defaultValue={f.desde} className="input" /></label>
         <label><span className="label">Hasta</span><input type="date" name="hasta" defaultValue={f.hasta} className="input" /></label>
         <label><span className="label">Turno</span>
@@ -52,7 +68,7 @@ export default async function Panel({ searchParams }: { searchParams: Record<str
           <select name="eecc" defaultValue={f.eecc ?? ""} className="input"><option value="">Todas</option>{op.eecc.map((g) => <option key={g}>{g}</option>)}</select>
         </label>
         <label><span className="label">Buscar</span><input name="q" defaultValue={f.q} placeholder="Supervisor, área, contrato…" className="input" /></label>
-        <div className="flex items-end gap-2"><button className="btn-dark">Filtrar</button><Link href="/panel" className="btn-ghost">Limpiar</Link></div>
+        <div className="flex items-end gap-2"><button className="btn-dark">Filtrar</button><Link href={esVistaDemo ? "/panel?vista=demo" : "/panel"} className="btn-ghost">Limpiar</Link></div>
       </form>
 
       <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
