@@ -26,3 +26,22 @@ export function subcontrato(codigo: string): { tipo: "SC" | "SE"; nombre: string
   const tipo = m[1].toUpperCase() as "SC" | "SE";
   return { tipo, nombre: tipo === "SC" ? "Subcontrato" : "SSEE", madre: m[2] };
 }
+
+/**
+ * Resume el servicio del contrato para que quepa en la RIT y en la cartilla.
+ * Los datos de abastecimiento traen textos de hasta 255 caracteres, con el objeto del contrato
+ * completo. Se quita el preámbulo, se corta en una palabra entera y se marca con «…».
+ */
+const SIN_ACENTOS = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase();
+const PREAMBULO = "EL OBJETO DEL CONTRATO ES QUE LA CONTRAPARTE EJECUTE O ENTREGUE A CODELCO LO SIGUIENTE";
+
+export function resumirServicio(servicio: string, max = 120): string {
+  let t = servicio.replace(/\s+/g, " ").trim();
+  const i = SIN_ACENTOS(t).indexOf(PREAMBULO);
+  if (i >= 0) t = t.slice(i + PREAMBULO.length).replace(/^[\s:.\-–—]+/, "");
+  t = t.replace(/^(CW|CM|SC|SE)\s*[-–]\s*/i, "");
+  t = t.replace(/^CONTRATO\s*(N[°º.]?\s*)?\d{6,}\s*[-–:]?\s*/i, "");
+  t = t.replace(/[“”"]/g, "").trim();
+  if (t.length <= max) return t;
+  return t.slice(0, max).replace(/\s+\S*$/, "").replace(/[\s,.;:\-–]+$/, "") + "…";
+}

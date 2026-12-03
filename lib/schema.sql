@@ -39,6 +39,17 @@ CREATE TABLE IF NOT EXISTS actividad (
   epp           BOOLEAN
 );
 CREATE INDEX IF NOT EXISTS actividad_rit_idx ON actividad (rit_id);
+-- Preparación: antes era SÍ/NO (boolean). Ahora admite "no aplica": 'si' | 'no' | 'na' (NULL = sin responder).
+DO $$
+DECLARE c TEXT;
+BEGIN
+  FOREACH c IN ARRAY ARRAY['instructivos', 'materiales', 'herramientas', 'epp'] LOOP
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+                WHERE table_name = 'actividad' AND column_name = c AND data_type = 'boolean') THEN
+      EXECUTE format('ALTER TABLE actividad ALTER COLUMN %I TYPE TEXT USING (CASE %I WHEN true THEN ''si'' WHEN false THEN ''no'' END)', c, c);
+    END IF;
+  END LOOP;
+END $$;
 
 CREATE TABLE IF NOT EXISTS analisis (
   id            SERIAL PRIMARY KEY,

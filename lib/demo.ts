@@ -3,7 +3,7 @@ import { db } from "./db";
 import { RF_BY_CODE } from "./rf";
 import { obtenerCatalogo } from "./catalogo";
 import { leerAjuste, guardarAjuste } from "./ajustes";
-import type { RitInput, ActividadInput } from "./validacion";
+import type { RitInput, ActividadInput, RespuestaPrep } from "./validacion";
 
 /** Aviso de versión piloto en la parte superior (DEMO_MODE=1 en Vercel). */
 export const esDemo = () => process.env.DEMO_MODE === "1";
@@ -83,13 +83,15 @@ export async function generarDemo(cantidad = 150): Promise<number> {
       const [desc, rf] = pick(ACTIVIDADES);
       const info = RF_BY_CODE[rf];
       const falta = r() < 0.1;
+      const noAplica = r() < 0.12;
       const item = Math.floor(r() * 4);
+      const resp = (k: number): RespuestaPrep => (falta && item === k ? "no" : noAplica && item === k ? "na" : "si");
       actividades.push({
         descripcion: desc,
-        instructivos: !(falta && item === 0),
-        materiales: !(falta && item === 1),
-        herramientas: !(falta && item === 2),
-        epp: !(falta && item === 3),
+        instructivos: resp(0),
+        materiales: resp(1),
+        herramientas: resp(2),
+        epp: resp(3),
         analisis: info
           ? [{ rf, riesgo: info.evento, consecuencia: "Lesión grave o fatal", controles: info.controles.slice(0, 2 + Math.floor(r() * 2)).map((x) => `${rf}-${x.code}`) }]
           : [],
@@ -136,7 +138,7 @@ export async function generarDemo(cantidad = 150): Promise<number> {
     await q(
       `INSERT INTO actividad (id, rit_id, turno, orden, descripcion, instructivos, materiales, herramientas, epp)
        SELECT id, rit_id, turno, orden, descripcion, instructivos, materiales, herramientas, epp
-         FROM json_to_recordset($1::json) AS x(id int, rit_id int, turno char(1), orden int, descripcion text, instructivos bool, materiales bool, herramientas bool, epp bool)`,
+         FROM json_to_recordset($1::json) AS x(id int, rit_id int, turno char(1), orden int, descripcion text, instructivos text, materiales text, herramientas text, epp text)`,
       [JSON.stringify(acts.map((x, j) => ({ id: idAct[j], rit_id: x.rit_id, turno: x.turno, orden: x.orden, descripcion: x.a.descripcion, instructivos: x.a.instructivos, materiales: x.a.materiales, herramientas: x.a.herramientas, epp: x.a.epp })))],
     );
     const ans = acts.flatMap((x, j) => x.a.analisis.map((an, k) => ({ actividad_id: idAct[j], orden: k + 1, rf: an.rf, riesgo: an.riesgo, consecuencia: an.consecuencia, controles: an.controles })));

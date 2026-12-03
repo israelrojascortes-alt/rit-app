@@ -1,9 +1,10 @@
 import "server-only";
 import { db } from "./db";
-import type { RitInput, ItemKey, Turno } from "./validacion";
+import { normalizaPrep } from "./validacion";
+import type { RitInput, ItemKey, RespuestaPrep, Turno } from "./validacion";
 
 export type Analisis = { id: number; orden: number; rf: string; riesgo: string; consecuencia: string; controles: string[] };
-export type Actividad = { id: number; orden: number; descripcion: string; analisis: Analisis[] } & Record<ItemKey, boolean | null>;
+export type Actividad = { id: number; orden: number; descripcion: string; analisis: Analisis[] } & Record<ItemKey, RespuestaPrep>;
 export type Rit = {
   id: number;
   creadoEn: string;
@@ -158,10 +159,10 @@ export async function obtenerRit(id: number): Promise<Rit | null> {
       id: Number(a.id),
       orden: Number(a.orden),
       descripcion: String(a.descripcion),
-      instructivos: a.instructivos as boolean | null,
-      materiales: a.materiales as boolean | null,
-      herramientas: a.herramientas as boolean | null,
-      epp: a.epp as boolean | null,
+      instructivos: normalizaPrep(a.instructivos),
+      materiales: normalizaPrep(a.materiales),
+      herramientas: normalizaPrep(a.herramientas),
+      epp: normalizaPrep(a.epp),
       analisis: ans
         .filter((x) => x.actividad_id === a.id)
         .map((x) => ({ id: Number(x.id), orden: Number(x.orden), rf: String(x.rf), riesgo: String(x.riesgo), consecuencia: String(x.consecuencia), controles: (x.controles as string[]) ?? [] })),
@@ -203,7 +204,7 @@ export async function listarRits(f: Filtros, limit = 300): Promise<RitResumen[]>
   const rows = await d.query(
     `SELECT r.id, r.creado_en, r.fecha, r.turno, r.gerencia, r.area, r.supervisor, r.n_asistentes, r.eecc, r.n_contrato, r.rfs,
             COUNT(a.id)::int AS act,
-            COUNT(a.id) FILTER (WHERE a.instructivos IS FALSE OR a.materiales IS FALSE OR a.herramientas IS FALSE OR a.epp IS FALSE)::int AS no_prep
+            COUNT(a.id) FILTER (WHERE a.instructivos = 'no' OR a.materiales = 'no' OR a.herramientas = 'no' OR a.epp = 'no')::int AS no_prep
        FROM rit r LEFT JOIN actividad a ON a.rit_id = r.id
        ${w.sql}
       GROUP BY r.id
@@ -240,7 +241,7 @@ export async function estadisticas(f: Filtros) {
   );
   const [act] = await d.query(
     `SELECT COUNT(a.id)::int AS actividades,
-            COUNT(a.id) FILTER (WHERE a.instructivos IS FALSE OR a.materiales IS FALSE OR a.herramientas IS FALSE OR a.epp IS FALSE)::int AS no_prep
+            COUNT(a.id) FILTER (WHERE a.instructivos = 'no' OR a.materiales = 'no' OR a.herramientas = 'no' OR a.epp = 'no')::int AS no_prep
        FROM rit r JOIN actividad a ON a.rit_id = r.id ${w.sql}`,
     w.params,
   );
