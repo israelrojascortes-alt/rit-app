@@ -39,7 +39,7 @@ const SECCIONES: Seccion[] = [
       "Toque «Nueva RIT».",
       "1 · Identificación: fecha, turno (A o B), gerencia, superintendencia, área, supervisor y N.º de asistentes. Las listas muestran sugerencias; si no encuentra la suya, escríbala.",
       "2 · Marque los riesgos de fatalidad (RF) presentes en el turno.",
-      "3 · Registre las actividades del turno (hasta 6). Para cada una responda SÍ o NO a los 4 ítems de preparación (instructivos/PTS, materiales, herramientas, EPP).",
+      "3 · Registre las actividades del turno (hasta 6). Para cada una responda SÍ, NO o N/A a los 4 ítems de preparación (instructivos/PTS, materiales, herramientas, EPP). N/A es para lo que no corresponde a esa actividad; solo los NO marcan la actividad como no preparada.",
       "En cada actividad agregue el análisis de riesgo: RF, evento top, consecuencia y controles críticos verificados. Al elegir un RF en el análisis, se marca solo en el punto 2.",
       "4 y 5 · Aportes a la gestión de riesgos y reconocimientos (el último día del turno).",
       "Arriba ve la cartilla en vivo, enfocada en lo que está escribiendo. «Ver cartilla» la muestra completa.",
