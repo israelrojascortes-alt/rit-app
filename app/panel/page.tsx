@@ -111,7 +111,7 @@ export default async function Panel({ searchParams }: { searchParams: Record<str
             {st.porEecc.slice(0, TOP_EECC).map((e) => (
               <li key={e.eecc}>
                 <Link
-                  href={`/panel?${qs({ ...f, eecc: e.eecc.startsWith("Codelco (") ? undefined : e.eecc })}`}
+                  href={`/panel?${qs({ ...f, eecc: e.eecc })}`}
                   className="grid grid-cols-[minmax(0,180px)_1fr_36px] items-center gap-2 rounded text-sm hover:bg-grafito-claro sm:grid-cols-[minmax(0,320px)_1fr_40px]"
                   title={e.eecc}
                 >
@@ -140,7 +140,7 @@ export default async function Panel({ searchParams }: { searchParams: Record<str
                   <td className="pr-3 tabular-nums">{r.fecha}</td>
                   <td className="pr-3 font-semibold">{r.turno}</td>
                   <td className="pr-3">{r.gerencia}</td>
-                  <td className="pr-3">{r.eecc || "Codelco"}{r.nContrato && <span className="block text-xs text-grafito-medio">{r.nContrato}</span>}</td>
+                  <td className="pr-3">{r.eecc || "CODELCO"}{r.nContrato && <span className="block text-xs text-grafito-medio">{r.nContrato}</span>}</td>
                   <td className="pr-3">{r.area}</td>
                   <td className="pr-3">{r.supervisor}</td>
                   <td className="pr-3 text-right tabular-nums">{r.nAsistentes}</td>
