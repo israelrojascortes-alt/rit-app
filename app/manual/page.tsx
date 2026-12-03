@@ -118,13 +118,26 @@ const SECCIONES: Seccion[] = [
     enlace: { href: "/panel", texto: "Ir al panel" },
   },
   {
+    id: "eliminar",
+    titulo: "Eliminar una RIT enviada",
+    para: "Todos",
+    pasos: [
+      "Si una RIT quedó repetida o con datos equivocados, ábrala desde el panel con «Ver» y baje hasta «Eliminar esta RIT».",
+      "Toque «Solicitar eliminación», escriba su nombre y el motivo, y envíe. La RIT se mantiene en el panel: solo la GSSO puede eliminarla.",
+      "La solicitud le llega a la GSSO. Si quiere avisar además por correo, al enviar aparece un enlace que abre el correo a RT_GERSEGURSALUDOCUP@codelco.cl con los datos ya escritos.",
+      "Mientras la solicitud espera aprobación, en la RIT queda la marca «Hay una solicitud de eliminación esperando aprobación».",
+    ],
+  },
+  {
     id: "config",
-    titulo: "Administrador: listas y demostración",
+    titulo: "Administrador: listas, eliminación y demostración",
     para: "Solo administrador",
     pasos: [
       "Abra rit-app.vercel.app/admin (o «Acceso administrador» al pie de la portada) e ingrese usuario y clave.",
       "Con la sesión iniciada aparecen las pestañas «Configuración» y «Administrador». El resto de los usuarios no las ve.",
       "Configurar listas: elija gerencias, superintendencias, empresas o contratos para buscar, agregar o quitar. Para actualizar todo de una vez suba el Excel «Dotaciones acreditadas» (contratos acreditados y subcontratos SC/SE, sin datos de trabajadores).",
+      "Solicitudes de eliminación: arriba quedan las que esperan aprobación, con la RIT, quién la pide y el motivo. «Aprobar y eliminar» la saca del panel y del Excel; «Rechazar» la mantiene. En el Panel GSSO aparece un aviso cuando hay solicitudes pendientes.",
+      "Eliminar una RIT: puede eliminarla usted mismo con el número de la RIT y el motivo, o desde la propia RIT con «Eliminar esta RIT». Las eliminadas quedan listadas y se pueden restaurar.",
       "Panel de demostración: «Activar demostración» crea RIT ficticias con las listas y agrega en el Panel GSSO el selector «Datos reales / Demostración». «Desactivar» lo oculta.",
       "Antes de partir el piloto puede borrar las RIT de prueba con «Borrar todas las RIT reales» (escribiendo BORRAR). No se puede deshacer.",
       "Al terminar, toque «Salir del modo administrador». La sesión dura 12 horas.",
@@ -139,6 +152,7 @@ const PROBLEMAS: [string, string][] = [
   ["Mi celular dice que la pantalla está conectada a otro celular.", "Otra persona ya la tomó. Pídale que envíe su RIT o detenga la proyección, o inicie una proyección nueva en la pantalla."],
   ["Envié la RIT pero no aparece en el panel.", "Revise si quedó como pendiente (franja arriba). Se enviará al volver la señal. Las RIT de práctica nunca aparecen."],
   ["Me pide usuario y clave.", "Solo Configuración y Administrador son para el administrador. Para llenar RIT y ver el panel no se necesita clave."],
+  ["Envié una RIT equivocada.", "Ábrala en el panel con «Ver» y use «Solicitar eliminación». La elimina la GSSO después de revisar el motivo."],
 ];
 
 export default function Manual() {
