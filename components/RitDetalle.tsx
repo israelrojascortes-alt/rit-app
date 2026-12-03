@@ -1,5 +1,5 @@
 import { RF_BY_CODE } from "@/lib/rf";
-import { ITEMS_PREPARACION, noPreparada } from "@/lib/validacion";
+import { ETIQUETA_PREP, ITEMS_PREPARACION, noPreparada } from "@/lib/validacion";
 import type { Rit } from "@/lib/rit-repo";
 
 const fmt = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("es-CL", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
@@ -46,8 +46,8 @@ export function RitDetalle({ rit }: { rit: Rit }) {
                 </div>
                 <div className="mt-2 flex flex-wrap gap-2">
                   {ITEMS_PREPARACION.map((it) => (
-                    <span key={it.key} className={`rounded px-2 py-0.5 text-xs font-semibold ${a[it.key] === true ? "bg-ok-claro text-ok" : a[it.key] === false ? "bg-naranjo-claro text-naranjo-oscuro" : "bg-grafito-claro text-grafito-medio"}`}>
-                      {it.label}: {a[it.key] === true ? "SÍ" : a[it.key] === false ? "NO" : "—"}
+                    <span key={it.key} className={`rounded px-2 py-0.5 text-xs font-semibold ${a[it.key] === "si" ? "bg-ok-claro text-ok" : a[it.key] === "no" ? "bg-naranjo-claro text-naranjo-oscuro" : "bg-grafito-claro text-grafito-medio"}`}>
+                      {it.label}: {a[it.key] ? ETIQUETA_PREP[a[it.key] as string] : "—"}
                     </span>
                   ))}
                 </div>

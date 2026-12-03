@@ -1,6 +1,6 @@
 /* eslint-disable @next/next/no-img-element */
 import { RF } from "@/lib/rf";
-import { ITEMS_PREPARACION, MAX_ACTIVIDADES_POR_TURNO, type ItemKey } from "@/lib/validacion";
+import { ITEMS_PREPARACION, MAX_ACTIVIDADES_POR_TURNO, type ItemKey, type RespuestaPrep } from "@/lib/validacion";
 
 /** Datos mínimos para dibujar la cartilla: sirve tanto para una RIT guardada como para el borrador en edición. */
 export type CartillaData = {
@@ -18,7 +18,7 @@ export type CartillaData = {
   nContrato: string;
   nombreContrato: string;
   rfs: string[];
-  actividades: ({ descripcion: string; analisis: { rf: string; riesgo: string; consecuencia: string; controles: string[] }[] } & Record<ItemKey, boolean | null>)[];
+  actividades: ({ descripcion: string; analisis: { rf: string; riesgo: string; consecuencia: string; controles: string[] }[] } & Record<ItemKey, RespuestaPrep>)[];
   aportes: { propuesta: string; responsable: string; fecha: string | null }[];
   reconocimientos: { quien: string; motivo: string }[];
 };
@@ -132,9 +132,9 @@ export function Cartilla({ rit, borrador = false }: { rit: CartillaData; borrado
                       </td>
                     )}
                     {m === 0 && ITEMS_PREPARACION.map((it) => (
-                      <td key={it.key} rowSpan={rows} data-c={`prep ${it.key}`} className={`${td} text-center ${a?.[it.key] === false ? "bg-naranjo-claro" : ""}`}>
-                        <span className="inline-flex items-center gap-[1mm] text-[2.3mm] font-bold text-grafito-medio">
-                          SÍ <Box on={a?.[it.key] === true} /> NO <Box on={a?.[it.key] === false} />
+                      <td key={it.key} rowSpan={rows} data-c={`prep ${it.key}`} className={`${td} text-center ${a?.[it.key] === "no" ? "bg-naranjo-claro" : ""}`}>
+                        <span className="inline-flex items-center gap-[0.6mm] text-[2.1mm] font-bold text-grafito-medio">
+                          SÍ <Box on={a?.[it.key] === "si"} /> NO <Box on={a?.[it.key] === "no"} /> N/A <Box on={a?.[it.key] === "na"} />
                         </span>
                       </td>
                     ))}

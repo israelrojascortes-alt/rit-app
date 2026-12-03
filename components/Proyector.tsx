@@ -5,6 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Cartilla, CARTILLA_ANCHO_PX, type CartillaData } from "./Cartilla";
 import { zonaDe, type Rect } from "./CartillaFoco";
 import { Qr } from "./Qr";
+import { normalizaPrep } from "@/lib/validacion";
 
 const arr = <T,>(x: unknown): T[] => (Array.isArray(x) ? (x as T[]) : []);
 
@@ -26,10 +27,10 @@ function normalizar(d: Record<string, unknown>): CartillaData {
     rfs: arr<string>(d.rfs),
     actividades: arr<Record<string, unknown>>(d.actividades).map((a) => ({
       descripcion: typeof a.descripcion === "string" ? a.descripcion : "",
-      instructivos: (a.instructivos as boolean | null) ?? null,
-      materiales: (a.materiales as boolean | null) ?? null,
-      herramientas: (a.herramientas as boolean | null) ?? null,
-      epp: (a.epp as boolean | null) ?? null,
+      instructivos: normalizaPrep(a.instructivos),
+      materiales: normalizaPrep(a.materiales),
+      herramientas: normalizaPrep(a.herramientas),
+      epp: normalizaPrep(a.epp),
       analisis: arr<Record<string, unknown>>(a.analisis).map((x) => ({
         rf: String(x.rf ?? ""),
         riesgo: String(x.riesgo ?? ""),
