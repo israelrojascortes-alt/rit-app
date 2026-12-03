@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 const NARANJO = "FFE4450D", GRAFITO = "FF333333";
-const sn = (v: unknown) => (v === true ? "SÍ" : v === false ? "NO" : "");
+const sn = (v: unknown) => (v === "si" || v === true ? "SÍ" : v === "no" || v === false ? "NO" : v === "na" ? "No aplica" : "");
 const f10 = (v: unknown) => (v instanceof Date ? v.toISOString().slice(0, 10) : v ? String(v).slice(0, 10) : "");
 
 function hoja(wb: ExcelJS.Workbook, nombre: string, cols: { header: string; key: string; width: number }[], rows: Record<string, unknown>[], color = GRAFITO) {
