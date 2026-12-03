@@ -66,6 +66,8 @@ CREATE TABLE IF NOT EXISTS rit_vivo (
   version      INTEGER     NOT NULL DEFAULT 1,
   actualizado  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+-- Celular que controla la pantalla (un solo celular por código; '' = pantalla libre).
+ALTER TABLE rit_vivo ADD COLUMN IF NOT EXISTS dueno TEXT NOT NULL DEFAULT '';
 
 -- Catálogos configurables (gerencias, superintendencias, empresas colaboradoras y contratos).
 -- `clave` evita duplicados: el valor, o gerencia|valor para las superintendencias.
