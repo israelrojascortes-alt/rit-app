@@ -230,10 +230,19 @@ export default function RitForm({ catalogo = CATALOGO_VACIO }: { catalogo?: Cata
     const d = catalogo.superintendencias.filter((s) => !rit.gerencia || igual(s.gerencia, rit.gerencia));
     return unicos((d.length ? d : catalogo.superintendencias).map((s) => s.valor));
   }, [catalogo, rit.gerencia]);
+  // Todas las EECC acreditadas, siempre. Las de la gerencia elegida salen primero y el resto
+  // queda abajo: filtrar de verdad escondía empresas que sí trabajan en la división.
   const listaEecc = useMemo(() => {
+    const todas = unicos(catalogo.eecc.map((e) => e.valor)).filter((e) => !esCodelco(e));
     const d = catalogo.contratos.filter((c) => (!rit.gerencia || igual(c.gerencia, rit.gerencia)) && (!rit.superintendencia || igual(c.superintendencia, rit.superintendencia)));
-    const l = unicos(d.length && rit.gerencia ? d.map((c) => c.empresa) : catalogo.eecc.map((e) => e.valor)).filter((e) => !esCodelco(e));
-    return [CODELCO, ...l];
+    const dela = rit.gerencia ? unicos(d.map((c) => c.empresa)).filter((e) => !esCodelco(e)) : [];
+    if (!dela.length) return [{ valor: CODELCO }, ...todas.map((v) => ({ valor: v }))];
+    const resto = todas.filter((e) => !dela.some((x) => igual(x, e)));
+    return [
+      { valor: CODELCO },
+      ...dela.map((v) => ({ valor: v })),
+      ...resto.map((v) => ({ valor: v, grupo: "Otras EECC de la división" })),
+    ];
   }, [catalogo, rit.gerencia, rit.superintendencia]);
   const listaContratos = useMemo(() => contratosDe(rit.eecc, rit.gerencia), [catalogo, rit.eecc, rit.gerencia]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -461,7 +470,7 @@ export default function RitForm({ catalogo = CATALOGO_VACIO }: { catalogo?: Cata
           <Campo label="Empresa" foco={f('[data-k="eecc"]', "Empresa")}>
             <div className="flex gap-2">
               <div className="min-w-0 flex-1">
-                <Selector valor={rit.eecc} onChange={elegirEecc} opciones={listaEecc.map((v) => ({ valor: v }))} placeholder="EECC o CODELCO · elija o escriba" />
+                <Selector valor={rit.eecc} onChange={elegirEecc} opciones={listaEecc} placeholder="EECC o CODELCO · elija o escriba" />
               </div>
               {(rit.eecc || rit.nContrato) && (
                 <button type="button" onClick={limpiarEmpresa} className="shrink-0 rounded-lg border border-grafito-linea px-3 text-sm font-semibold text-grafito hover:bg-grafito-claro" title="Borrar empresa, contrato y servicio">

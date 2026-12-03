@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 
-export type OpcionSelector = { valor: string; etiqueta?: string };
+export type OpcionSelector = { valor: string; etiqueta?: string; grupo?: string };
 
 const norm = (s: string) =>
   s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
@@ -18,14 +18,12 @@ export function Selector({
   opciones,
   placeholder,
   disabled,
-  max = 80,
 }: {
   valor: string;
   onChange: (v: string) => void;
   opciones: OpcionSelector[];
   placeholder?: string;
   disabled?: boolean;
-  max?: number;
 }) {
   const [abierto, setAbierto] = useState(false);
   const [activo, setActivo] = useState(0);
@@ -34,12 +32,13 @@ export function Selector({
   const lista = useRef<HTMLUListElement>(null);
 
   // Si lo escrito coincide exacto con una opción, se muestran todas: así se puede cambiar de opción.
+  // Nunca se recorta la lista: si falta una empresa, la gente cree que no está en el sistema.
   const filtradas = useMemo(() => {
     const q = norm(valor);
     const exacta = opciones.some((o) => norm(o.valor) === q);
-    const base = !q || exacta ? opciones : opciones.filter((o) => norm(o.etiqueta ?? o.valor).includes(q) || norm(o.valor).includes(q));
-    return base.slice(0, max);
-  }, [opciones, valor, max]);
+    if (!q || exacta) return opciones;
+    return opciones.filter((o) => norm(o.etiqueta ?? o.valor).includes(q) || norm(o.valor).includes(q));
+  }, [opciones, valor]);
 
   // Cerrar al tocar fuera.
   useEffect(() => {
@@ -131,8 +130,16 @@ export function Selector({
           {filtradas.length === 0 && (
             <li className="px-3 py-2 text-sm text-grafito-medio">Sin coincidencias · se guarda lo que usted escriba.</li>
           )}
+          {filtradas.length > 25 && (
+            <li className="sticky top-0 z-10 bg-white px-3 pb-1 pt-0.5 text-xs text-grafito-medio">
+              {filtradas.length} opciones · escriba para buscar
+            </li>
+          )}
           {filtradas.map((o, i) => (
             <li key={o.valor + i}>
+              {o.grupo && o.grupo !== filtradas[i - 1]?.grupo && (
+                <p className="border-t border-grafito-linea px-3 pb-1 pt-2 text-xs font-bold uppercase tracking-wide text-grafito-medio">{o.grupo}</p>
+              )}
               <button
                 type="button"
                 data-activo={i === activo ? "1" : "0"}
