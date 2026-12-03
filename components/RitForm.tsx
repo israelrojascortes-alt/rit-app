@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { RF, RF_BY_CODE } from "@/lib/rf";
 import { CartillaPreview } from "./CartillaPreview";
 import { CartillaFoco, type Foco } from "./CartillaFoco";
+import { Selector } from "./Selector";
 import { CATALOGO_VACIO, CODELCO, esCodelco, subcontrato, type Catalogo, type ItemCatalogo } from "@/lib/catalogo-tipos";
 import { agregarPendiente } from "@/lib/pendientes";
 import {
@@ -100,7 +101,23 @@ export default function RitForm({ catalogo = CATALOGO_VACIO }: { catalogo?: Cata
   // Modo práctica: la RIT se valida y se puede proyectar, pero nunca se guarda.
   const [prueba, setPrueba] = useState(false);
   const [pruebaOk, setPruebaOk] = useState(false);
+  // Se recuperó lo escrito antes en este equipo: se avisa arriba y se ofrece partir en blanco.
+  const [recuperado, setRecuperado] = useState(false);
   const claveBorrador = prueba ? "rit-borrador-prueba" : DRAFT_KEY;
+
+  /** Deja el formulario en blanco y borra el borrador de este equipo. */
+  const comenzarEnBlanco = () => {
+    try {
+      localStorage.removeItem(claveBorrador);
+      localStorage.removeItem(DRAFT_KEY);
+    } catch {}
+    auto.current = {};
+    setRit(inicial());
+    setPruebaOk(false);
+    setRecuperado(false);
+    setErrores([]);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
 
   useEffect(() => {
     // Al escanear el QR de la pantalla se abre /rit/nueva?vivo=CÓDIGO: queda conectado a esa pantalla.
@@ -145,7 +162,13 @@ export default function RitForm({ catalogo = CATALOGO_VACIO }: { catalogo?: Cata
     try {
       const esPrueba = new URL(window.location.href).searchParams.get("prueba") === "1";
       const raw = localStorage.getItem(esPrueba ? "rit-borrador-prueba" : DRAFT_KEY);
-      if (raw) setRit({ ...inicial(), ...JSON.parse(raw) });
+      if (raw) {
+        const guardado = { ...inicial(), ...JSON.parse(raw) } as FormRit;
+        setRit(guardado);
+        // Se avisa: si no, la próxima persona cree que la RIT nueva viene con datos de otro turno.
+        const algoEscrito = !!(guardado.area || guardado.supervisor || guardado.eecc || guardado.gerencia || guardado.actividades.some((a) => a.descripcion));
+        if (algoEscrito) setRecuperado(true);
+      }
     } catch {}
     setCargado(true);
   }, []);
@@ -375,6 +398,16 @@ export default function RitForm({ catalogo = CATALOGO_VACIO }: { catalogo?: Cata
           </div>
         </div>
       )}
+      {recuperado && !prueba && (
+        <div className="rounded-xl border border-grafito-linea bg-grafito-claro p-4 text-sm text-grafito" role="status">
+          <p className="font-bold">Esta RIT trae lo que se escribió antes en este equipo.</p>
+          <p>Se guarda sola para no perder nada si se corta la señal. Si va a llenar una RIT distinta, comience en blanco.</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button type="button" className="btn-dark" onClick={comenzarEnBlanco}>Comenzar una RIT en blanco</button>
+            <button type="button" className="btn-ghost" onClick={() => setRecuperado(false)}>Seguir con esta</button>
+          </div>
+        </div>
+      )}
       {ocupada && (
         <div className="rounded-xl border border-naranjo bg-naranjo-claro p-4 text-sm text-naranjo-oscuro" role="alert">
           <p className="font-bold">La pantalla {ocupada} ya está conectada a otro celular.</p>
@@ -418,8 +451,8 @@ export default function RitForm({ catalogo = CATALOGO_VACIO }: { catalogo?: Cata
             </div>
           </div>
           <Campo label="Centro de trabajo" foco={f('[data-k="centroTrabajo"]', "Centro de trabajo")}><input className="input" value={rit.centroTrabajo} onChange={(e) => set("centroTrabajo", e.target.value)} /></Campo>
-          <Campo label="Gerencia *" foco={f('[data-k="gerencia"]', "Gerencia")}><input className="input" list="lista-gerencias" value={rit.gerencia} onChange={(e) => set("gerencia", e.target.value)} placeholder="Elija o escriba" /></Campo>
-          <Campo label="Superintendencia / Dirección" foco={f('[data-k="superintendencia"]', "Superintendencia / Dirección")}><input className="input" list="lista-sup" value={rit.superintendencia} onChange={(e) => set("superintendencia", e.target.value)} placeholder="Elija o escriba" /></Campo>
+          <Campo label="Gerencia *" foco={f('[data-k="gerencia"]', "Gerencia")}><Selector valor={rit.gerencia} onChange={(v) => set("gerencia", v)} opciones={listaGerencias.map((v) => ({ valor: v }))} placeholder="Elija o escriba" /></Campo>
+          <Campo label="Superintendencia / Dirección" foco={f('[data-k="superintendencia"]', "Superintendencia / Dirección")}><Selector valor={rit.superintendencia} onChange={(v) => set("superintendencia", v)} opciones={listaSup.map((v) => ({ valor: v }))} placeholder="Elija o escriba" /></Campo>
           <Campo label="Área / Frente de trabajo *" className="sm:col-span-2" foco={f('[data-k="area"]', "Área / Frente de trabajo")}><input className="input" value={rit.area} onChange={(e) => set("area", e.target.value)} /></Campo>
           <Campo label="Supervisor a cargo *" foco={f('[data-k="supervisor"]', "Supervisor a cargo")}><input className="input" value={rit.supervisor} onChange={(e) => set("supervisor", e.target.value)} autoComplete="name" /></Campo>
           <Campo label="N.º de asistentes *" foco={f('[data-k="nAsistentes"]', "N.º de asistentes")}>
@@ -427,7 +460,9 @@ export default function RitForm({ catalogo = CATALOGO_VACIO }: { catalogo?: Cata
           </Campo>
           <Campo label="Empresa" foco={f('[data-k="eecc"]', "Empresa")}>
             <div className="flex gap-2">
-              <input className="input" list="lista-eecc" value={rit.eecc} onChange={(e) => elegirEecc(e.target.value)} placeholder="EECC o CODELCO · elija o escriba" />
+              <div className="min-w-0 flex-1">
+                <Selector valor={rit.eecc} onChange={elegirEecc} opciones={listaEecc.map((v) => ({ valor: v }))} placeholder="EECC o CODELCO · elija o escriba" />
+              </div>
               {(rit.eecc || rit.nContrato) && (
                 <button type="button" onClick={limpiarEmpresa} className="shrink-0 rounded-lg border border-grafito-linea px-3 text-sm font-semibold text-grafito hover:bg-grafito-claro" title="Borrar empresa, contrato y servicio">
                   Borrar
@@ -436,15 +471,17 @@ export default function RitForm({ catalogo = CATALOGO_VACIO }: { catalogo?: Cata
             </div>
           </Campo>
           <Campo label="N.º de contrato / subcontrato (SC · SE)" foco={f('[data-k="nContrato"]', "N.º de contrato")}>
-            <input className="input disabled:bg-grafito-claro disabled:text-grafito-medio" list="lista-contratos" value={esPersonalCodelco ? "" : rit.nContrato} onChange={(e) => elegirContrato(e.target.value)} disabled={esPersonalCodelco} placeholder={esPersonalCodelco ? "No aplica · personal Codelco" : "Elija o escriba"} />
+            <Selector
+              valor={esPersonalCodelco ? "" : rit.nContrato}
+              onChange={elegirContrato}
+              opciones={listaContratos.map((c) => ({ valor: c.valor, etiqueta: etiquetaContrato(c) }))}
+              disabled={esPersonalCodelco}
+              placeholder={esPersonalCodelco ? "No aplica · personal Codelco" : "Elija o escriba"}
+            />
           </Campo>
           <Campo label="Servicio del contrato" className="sm:col-span-2" foco={f('[data-k="nombreContrato"]', "Servicio del contrato")}><input className="input disabled:bg-grafito-claro" value={rit.nombreContrato} onChange={(e) => set("nombreContrato", e.target.value)} disabled={esPersonalCodelco} placeholder={esPersonalCodelco ? "No aplica" : "Se completa al elegir el contrato"} /></Campo>
         </div>
         <p className="text-xs text-grafito-medio">Gerencia, superintendencia, empresa y contrato muestran sugerencias; al elegir el contrato o subcontrato (SC/SE) se completan los demás datos. Para personal propio elija CODELCO. Si no encuentra la suya, escríbala.</p>
-        <datalist id="lista-gerencias">{listaGerencias.map((v) => <option key={v} value={v} />)}</datalist>
-        <datalist id="lista-sup">{listaSup.map((v) => <option key={v} value={v} />)}</datalist>
-        <datalist id="lista-eecc">{listaEecc.map((v) => <option key={v} value={v} />)}</datalist>
-        <datalist id="lista-contratos">{listaContratos.map((c) => <option key={c.id} value={c.valor} label={etiquetaContrato(c)} />)}</datalist>
       </section>
 
       {/* 2 · RF del turno */}
@@ -614,7 +651,7 @@ export default function RitForm({ catalogo = CATALOGO_VACIO }: { catalogo?: Cata
               {codigoVivo ? (<><span className={`mr-1.5 inline-block h-2 w-2 rounded-full ${sync === "error" ? "bg-naranjo" : "animate-pulse bg-ok"}`} />{codigoVivo}</>) : "Proyectar"}
             </button>
             <button type="button" className="btn-ghost hidden whitespace-nowrap sm:inline-flex xl:hidden" onClick={() => setVerPrevia(true)}>Ver cartilla</button>
-            <button type="button" className="btn-ghost hidden sm:inline-flex" onClick={() => { if (confirm("¿Borrar todo y comenzar una RIT nueva?")) { localStorage.removeItem(claveBorrador); auto.current = {}; setRit(inicial()); setPruebaOk(false); } }}>
+            <button type="button" className="btn-ghost whitespace-nowrap" onClick={() => { if (confirm("¿Borrar todo y comenzar una RIT nueva?")) comenzarEnBlanco(); }}>
               Limpiar
             </button>
             <button type="button" className="btn-primary whitespace-nowrap" disabled={enviando} onClick={enviar}>{enviando ? "Enviando…" : prueba ? "Revisar práctica" : "Enviar RIT"}</button>
