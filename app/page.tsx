@@ -26,6 +26,9 @@ export default function Home() {
           </Link>
         ))}
       </div>
+      <p className="mt-4 text-right text-xs md:hidden">
+        <Link href="/admin" className="text-grafito-medio underline">Acceso administrador</Link>
+      </p>
       <div className="mt-5 flex items-center gap-4 rounded-xl bg-grafito p-4 text-white">
         <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-naranjo text-xl font-bold">!</span>
         <div>
