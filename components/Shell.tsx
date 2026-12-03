@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { esDemo } from "@/lib/demo";
+const esDemo = () => process.env.DEMO_MODE === "1";
 import { InstallApp } from "./InstallApp";
 import { Pendientes } from "./Pendientes";
 import { BarraInferior, PestanasMenu } from "./Navegacion";
@@ -12,7 +12,7 @@ export function Shell({ title, eyebrow, actions, ancho = false, children }: { ti
     <div className="flex min-h-screen flex-col">
       {esDemo() && (
         <div className="bg-grafito px-4 py-2 text-center text-xs font-semibold text-white print:hidden">
-          Versión de demostración · use solo datos de prueba (no ingrese nombres ni datos reales)
+          Versión piloto · RIT DRT
         </div>
       )}
       <header className="bg-white print:hidden">
@@ -55,7 +55,10 @@ export function Shell({ title, eyebrow, actions, ancho = false, children }: { ti
               5 valores que nos unen
             </span>
           </div>
-          <span>Gerencia de Seguridad y Salud Ocupacional · © 2026 Codelco Chile · Uso interno</span>
+          <span>
+            Gerencia de Seguridad y Salud Ocupacional · © 2026 Codelco Chile · Uso interno ·{" "}
+            <Link href="/admin" className="underline hover:text-naranjo-oscuro">Acceso administrador</Link>
+          </span>
         </div>
       </footer>
     </div>

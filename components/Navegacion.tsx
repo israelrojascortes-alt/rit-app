@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
+import { useEsAdmin } from "./SoloAdmin";
 
 export const MENU = [
   { href: "/", label: "Inicio" },
@@ -12,7 +13,11 @@ export const MENU = [
   { href: "/guia", label: "Guía RF" },
   { href: "/preguntas", label: "Preguntas" },
   { href: "/manual", label: "Manual de uso" },
+];
+/** Pestañas que solo ve el administrador con sesión iniciada. */
+const MENU_ADMIN = [
   { href: "/configuracion", label: "Configuración" },
+  { href: "/admin", label: "Administrador" },
 ];
 
 const activo = (ruta: string, href: string) => (href === "/" ? ruta === "/" : ruta === href || ruta.startsWith(href + "/"));
@@ -21,6 +26,8 @@ const activo = (ruta: string, href: string) => (href === "/" ? ruta === "/" : ru
 export function PestanasMenu({ ancho }: { ancho: string }) {
   const ruta = usePathname() ?? "/";
   const barra = useRef<HTMLDivElement>(null);
+  const admin = useEsAdmin();
+  const items = admin ? [...MENU, ...MENU_ADMIN] : MENU;
   // En celular, la pestaña activa se desliza a la vista.
   useEffect(() => {
     barra.current?.querySelector<HTMLElement>('[aria-current="page"]')?.scrollIntoView({ block: "nearest", inline: "center" });
@@ -28,7 +35,7 @@ export function PestanasMenu({ ancho }: { ancho: string }) {
   return (
     <nav aria-label="Menú principal" className="border-t border-grafito-linea bg-white print:hidden">
       <div ref={barra} className={`mx-auto flex ${ancho} gap-1 overflow-x-auto px-2 sm:px-4 [scrollbar-width:none]`}>
-        {MENU.map((n) => {
+        {items.map((n) => {
           const on = activo(ruta, n.href);
           return (
             <Link
