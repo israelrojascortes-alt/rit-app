@@ -1,5 +1,8 @@
 import Link from "next/link";
+import { cookies } from "next/headers";
 import { Shell } from "@/components/Shell";
+import { COOKIE_ADMIN, esSelloValido } from "@/lib/admin";
+import { contarPendientes } from "@/lib/solicitudes";
 import { estadisticas, listarRits, opcionesFiltro } from "@/lib/rit-repo";
 import { filtrosDe, qs } from "@/lib/filtros";
 import { RF_BY_CODE } from "@/lib/rf";
@@ -26,6 +29,8 @@ export default async function Panel({ searchParams }: { searchParams: Record<str
   const esVistaDemo = f.vista === "demo";
   if (!f.desde && !f.hasta) { f.desde = dia(-29); f.hasta = dia(0); }
   const [st, lista, op, hoy] = await Promise.all([estadisticas(f), listarRits(f), opcionesFiltro(esVistaDemo), estadisticas({ ...f, desde: dia(0), hasta: dia(0) })]);
+  const esAdmin = await esSelloValido(cookies().get(COOKIE_ADMIN)?.value);
+  const pendientes = esAdmin ? await contarPendientes().catch(() => 0) : 0;
   const maxRf = Math.max(1, ...st.rf.map((r) => r.n));
   const maxEecc = Math.max(1, ...st.porEecc.map((e) => e.n));
   const pctNo = st.actividades ? Math.round((st.noPreparadas / st.actividades) * 100) : 0;
@@ -45,6 +50,12 @@ export default async function Panel({ searchParams }: { searchParams: Record<str
       title={esVistaDemo ? "Panel de seguimiento RIT · Demostración" : "Panel de seguimiento RIT"}
       actions={<div className="flex flex-wrap gap-2"><SoloAdmin><Link href="/configuracion" className="btn bg-white/15 text-white ring-1 ring-white/60 hover:bg-white/25">Configurar listas</Link></SoloAdmin><a href={`/api/export?${qs(f)}`} className="btn bg-white text-naranjo hover:bg-naranjo-claro">Exportar Excel</a></div>}
     >
+      {pendientes > 0 && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-naranjo-claro p-4 text-sm font-semibold text-naranjo-oscuro">
+          <p>{pendientes === 1 ? "Hay 1 solicitud de eliminación esperando su aprobación." : `Hay ${pendientes} solicitudes de eliminación esperando su aprobación.`}</p>
+          <Link href="/admin" className="btn-dark">Revisar solicitudes →</Link>
+        </div>
+      )}
       {demoActivo && (
         <div className="mb-4 flex flex-wrap items-center gap-3">
           <div className="inline-flex rounded-lg bg-white p-1 ring-1 ring-grafito-linea" role="tablist" aria-label="Datos del panel">
