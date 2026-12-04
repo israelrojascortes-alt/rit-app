@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { RF, RF_BY_CODE } from "@/lib/rf";
 import { CartillaPreview } from "./CartillaPreview";
+import { CartillaPanel } from "./CartillaPanel";
 import { CartillaFoco, type Foco } from "./CartillaFoco";
 import { Selector } from "./Selector";
 import { CATALOGO_VACIO, CODELCO, esCodelco, resumirServicio, subcontrato, type Catalogo, type ItemCatalogo } from "@/lib/catalogo-tipos";
@@ -394,7 +395,7 @@ export default function RitForm({ catalogo = CATALOGO_VACIO }: { catalogo?: Cata
   const totalNo = rit.actividades.filter(noPreparada).length;
 
   return (
-    <div className="xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] xl:items-start xl:gap-6">
+    <div className="xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(0,0.62fr)] xl:items-start xl:gap-6">
     <div className="space-y-5 pb-24 max-xl:[&_input]:scroll-mt-[36vh] max-xl:[&_textarea]:scroll-mt-[36vh] max-xl:[&_select]:scroll-mt-[36vh]" onFocusCapture={alTocar} onPointerDownCapture={alTocar}>
       {enVivo ? (
         <CartillaFoco rit={rit} foco={foco} onAbrir={() => setVerPrevia(true)} onOcultar={() => cambiarEnVivo(false)} />
@@ -684,13 +685,9 @@ export default function RitForm({ catalogo = CATALOGO_VACIO }: { catalogo?: Cata
       </div>
     </div>
 
-      {/* Vista previa en vivo: columna fija en pantallas grandes */}
-      <aside className="sticky top-4 hidden pb-24 xl:block">
-        <div className="mb-2 flex items-baseline justify-between">
-          <p className="eyebrow">Vista previa de la cartilla</p>
-          <span className="text-xs text-grafito-medio">Se actualiza mientras escribe</span>
-        </div>
-        <CartillaPreview rit={rit} />
+      {/* Vista previa en vivo: columna fija en pantallas grandes, acercada al campo que se está llenando */}
+      <aside className="sticky top-4 hidden xl:block">
+        <CartillaPanel rit={rit} foco={foco} onAbrir={() => setVerPrevia(true)} />
       </aside>
 
       {/* Proyectar en pantalla grande */}
@@ -756,14 +753,14 @@ export default function RitForm({ catalogo = CATALOGO_VACIO }: { catalogo?: Cata
 
       {/* Vista previa en celular y tablet: pantalla completa con desplazamiento */}
       {verPrevia && (
-        <div className="fixed inset-0 z-40 flex flex-col bg-grafito-claro xl:hidden" role="dialog" aria-modal="true" aria-label="Vista previa de la cartilla">
+        <div className="fixed inset-0 z-40 flex flex-col bg-grafito-claro" role="dialog" aria-modal="true" aria-label="Vista previa de la cartilla">
           <div className="flex items-center justify-between bg-white px-4 py-3">
             <p className="font-bold">Vista previa de la cartilla</p>
             <button type="button" className="btn-dark" onClick={() => setVerPrevia(false)}>Cerrar</button>
           </div>
-          <p className="bg-white px-4 pb-2 text-xs text-grafito-medio">Deslice para recorrer la hoja completa.</p>
+          <p className="bg-white px-4 pb-2 text-xs text-grafito-medio xl:hidden">Deslice para recorrer la hoja completa.</p>
           <div className="flex-1 overflow-auto p-3">
-            <div className="w-[1100px]">
+            <div className="w-[1100px] xl:mx-auto xl:w-full xl:max-w-[1600px]">
               <CartillaPreview rit={rit} />
             </div>
           </div>

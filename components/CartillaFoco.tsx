@@ -42,10 +42,10 @@ export function posicion(el: HTMLElement, raiz: HTMLElement): Rect {
 }
 
 /**
- * Franja en vivo para celular: muestra ampliada solo la parte de la cartilla que se está llenando
- * y la marca en naranjo. Se mueve sola al cambiar de campo.
+ * Visor de la cartilla que se acerca a la zona que se está llenando y la marca en naranjo.
+ * Sin zona enfocada muestra la hoja completa. `fraccionAlto` limita su alto a esa parte de la pantalla.
  */
-export function CartillaFoco({ rit, foco, onAbrir, onOcultar }: { rit: CartillaData; foco: Foco; onAbrir: () => void; onOcultar: () => void }) {
+export function VisorCartilla({ rit, foco, fraccionAlto = 0.3, escalaMax = MAX_ESCALA, etiqueta }: { rit: CartillaData; foco: Foco; fraccionAlto?: number; escalaMax?: number; etiqueta?: string }) {
   const caja = useRef<HTMLDivElement>(null);
   const hoja = useRef<HTMLDivElement>(null);
   const [vista, setVista] = useState<{ tx: number; ty: number; s: number; alto: number; zona: Rect | null }>({ tx: 0, ty: 0, s: 0.22, alto: 90, zona: null });
@@ -63,8 +63,8 @@ export function CartillaFoco({ rit, foco, onAbrir, onOcultar }: { rit: CartillaD
       const ry = r.y - MARGEN;
       const rw = r.w + MARGEN * 2;
       const rh = r.h + MARGEN * 2;
-      const s = Math.min(ancho / rw, MAX_ESCALA);
-      const altoMax = Math.round(window.innerHeight * 0.3);
+      const s = Math.min(ancho / rw, zona ? escalaMax : MAX_ESCALA);
+      const altoMax = Math.round(window.innerHeight * fraccionAlto);
       const alto = zona ? Math.min(Math.max(rh * s, 64), altoMax) : Math.min(art.offsetHeight * s, altoMax);
       const tx = rx * s - Math.max(0, (ancho - rw * s) / 2);
       const ty = zona ? ry * s - Math.max(0, (alto - rh * s) / 2) : 0;
@@ -76,12 +76,45 @@ export function CartillaFoco({ rit, foco, onAbrir, onOcultar }: { rit: CartillaD
     if (caja.current) ro.observe(caja.current);
     const art = hoja.current?.querySelector("article");
     if (art) ro.observe(art);
+    window.addEventListener("resize", medir);
     document.fonts?.ready.then(medir).catch(() => {});
-    return () => ro.disconnect();
-  }, [foco, rit]);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", medir);
+    };
+  }, [foco, rit, fraccionAlto, escalaMax]);
 
   const { tx, ty, s, alto, zona } = vista;
 
+  return (
+    <div
+      ref={caja}
+      className="relative overflow-hidden rounded-lg bg-white shadow-sm ring-1 ring-black/10 transition-[height] duration-300 ease-out"
+      style={{ height: alto }}
+      aria-label={etiqueta || "Vista en vivo de la cartilla"}
+    >
+      <div
+        ref={hoja}
+        className="absolute left-0 top-0 transition-transform duration-300 ease-out"
+        style={{ width: CARTILLA_ANCHO_PX, transform: `translate(${-tx}px, ${-ty}px) scale(${s})`, transformOrigin: "0 0" }}
+      >
+        <Cartilla rit={rit} borrador />
+        {zona && (
+          <div
+            className="pointer-events-none absolute rounded-[4px] transition-all duration-300"
+            style={{ left: zona.x - 3, top: zona.y - 3, width: zona.w + 6, height: zona.h + 6, boxShadow: `0 0 0 ${Math.max(2, 2.5 / s)}px #E4450D` }}
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Franja en vivo para celular: muestra ampliada solo la parte de la cartilla que se está llenando.
+ * Se mueve sola al cambiar de campo.
+ */
+export function CartillaFoco({ rit, foco, onAbrir, onOcultar }: { rit: CartillaData; foco: Foco; onAbrir: () => void; onOcultar: () => void }) {
   return (
     <div className="sticky top-0 z-20 -mt-1 mb-1 rounded-b-xl bg-grafito-claro/95 pb-2 pt-1 backdrop-blur xl:hidden">
       <div className="mb-1 flex items-center justify-between gap-2 px-0.5 text-xs">
@@ -94,26 +127,7 @@ export function CartillaFoco({ rit, foco, onAbrir, onOcultar }: { rit: CartillaD
           <button type="button" className="underline" onClick={onOcultar}>Ocultar</button>
         </span>
       </div>
-      <div
-        ref={caja}
-        className="relative overflow-hidden rounded-lg bg-white shadow-sm ring-1 ring-black/10 transition-[height] duration-300 ease-out"
-        style={{ height: alto }}
-        aria-label="Vista en vivo de la cartilla"
-      >
-        <div
-          ref={hoja}
-          className="absolute left-0 top-0 transition-transform duration-300 ease-out"
-          style={{ width: CARTILLA_ANCHO_PX, transform: `translate(${-tx}px, ${-ty}px) scale(${s})`, transformOrigin: "0 0" }}
-        >
-          <Cartilla rit={rit} borrador />
-          {zona && (
-            <div
-              className="pointer-events-none absolute rounded-[4px] transition-all duration-300"
-              style={{ left: zona.x - 3, top: zona.y - 3, width: zona.w + 6, height: zona.h + 6, boxShadow: `0 0 0 ${Math.max(2, 2.5 / s)}px #E4450D` }}
-            />
-          )}
-        </div>
-      </div>
+      <VisorCartilla rit={rit} foco={foco} fraccionAlto={0.3} />
     </div>
   );
 }
