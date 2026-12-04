@@ -1,4 +1,4 @@
-import { RF_BY_CODE } from "@/lib/rf";
+import { RF_BY_CODE, etiquetaRf } from "@/lib/rf";
 import { ETIQUETA_PREP, ITEMS_PREPARACION, noPreparada } from "@/lib/validacion";
 import type { Rit } from "@/lib/rit-repo";
 
@@ -58,7 +58,7 @@ export function RitDetalle({ rit }: { rit: Rit }) {
                       <tbody>
                         {a.analisis.map((x) => (
                           <tr key={x.id} className="border-t border-grafito-linea align-top">
-                            <td className="py-1.5 pr-2 font-bold text-naranjo-oscuro">{x.rf}</td><td className="pr-2">{x.riesgo}</td><td className="pr-2">{x.consecuencia}</td><td>{x.controles.join(", ")}</td>
+                            <td className="py-1.5 pr-2 font-bold text-naranjo-oscuro">{etiquetaRf(x.rf)}</td><td className="pr-2">{x.riesgo}</td><td className="pr-2">{x.consecuencia}</td><td>{x.controles.join(", ")}</td>
                           </tr>
                         ))}
                       </tbody>

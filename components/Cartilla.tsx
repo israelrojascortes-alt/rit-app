@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 import type { CSSProperties } from "react";
 import { AjusteCartilla } from "./AjusteCartilla";
-import { RF } from "@/lib/rf";
+import { RF, RF_NA, RF_NA_NOMBRE, etiquetaRf } from "@/lib/rf";
 import { ITEMS_PREPARACION, MAX_ACTIVIDADES_POR_TURNO, type ItemKey, type RespuestaPrep } from "@/lib/validacion";
 
 /** Datos mínimos para dibujar la cartilla: sirve tanto para una RIT guardada como para el borrador en edición. */
@@ -126,6 +126,11 @@ export function Cartilla({ rit, borrador = false }: { rit: CartillaData; borrado
                 <span className="truncate">{r.name}</span>
               </div>
             ))}
+            <div data-rf={RF_NA} className="flex items-center gap-[1.4mm]">
+              <Box on={rit.rfs.includes(RF_NA)} />
+              <b className="text-grafito">N/A</b>
+              <span className="truncate">{RF_NA_NOMBRE}</span>
+            </div>
           </div>
         </div>
 
@@ -178,7 +183,7 @@ export function Cartilla({ rit, borrador = false }: { rit: CartillaData; borrado
                         </span>
                       </td>
                     ))}
-                    <td data-c="an rf" className={`${td} h-[calc(5.6mm*var(--e))] font-bold text-naranjo-oscuro`}>{x?.rf}</td>
+                    <td data-c="an rf" className={`${td} h-[calc(5.6mm*var(--e))] font-bold ${x?.rf === RF_NA ? "text-grafito-medio" : "text-naranjo-oscuro"}`}>{x ? etiquetaRf(x.rf) : ""}</td>
                     <td data-c="an riesgo" className={td}>{x?.riesgo}</td>
                     <td data-c="an cons" className={td}>{x?.consecuencia}</td>
                     <td data-c="an ctrl" className={td}>{x?.controles.join(", ")}</td>

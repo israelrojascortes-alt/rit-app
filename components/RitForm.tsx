@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { RF, RF_BY_CODE } from "@/lib/rf";
+import { RF, RF_BY_CODE, RF_NA, RF_NA_NOMBRE } from "@/lib/rf";
 import { CartillaPreview } from "./CartillaPreview";
 import { CartillaPanel } from "./CartillaPanel";
 import { CartillaFoco, type Foco } from "./CartillaFoco";
@@ -10,6 +10,8 @@ import { Selector } from "./Selector";
 import { CATALOGO_VACIO, CODELCO, esCodelco, resumirServicio, subcontrato, type Catalogo, type ItemCatalogo } from "@/lib/catalogo-tipos";
 import { agregarPendiente } from "@/lib/pendientes";
 import {
+  CONTROL_DE_CATALOGO,
+  MAX_CONTROLES_POR_RIESGO,
   ITEMS_PREPARACION,
   RESPUESTAS_PREP,
   ETIQUETA_PREP,
@@ -229,7 +231,7 @@ export default function RitForm({ catalogo = CATALOGO_VACIO }: { catalogo?: Cata
         k === i ? { ...a, analisis: a.analisis.map((x, m) => (m === j ? { ...x, ...patch } : x)) } : a,
       );
       // Si se elige un RF en el análisis, se marca automáticamente como RF del turno.
-      const rfs = patch.rf && !r.rfs.includes(patch.rf) ? [...r.rfs, patch.rf].sort() : r.rfs;
+      const rfs = patch.rf && patch.rf !== RF_NA && !r.rfs.includes(patch.rf) ? [...r.rfs.filter((c) => c !== RF_NA), patch.rf].sort() : r.rfs;
       return { ...r, actividades, rfs };
     });
 
@@ -335,7 +337,12 @@ export default function RitForm({ catalogo = CATALOGO_VACIO }: { catalogo?: Cata
   };
   const esPersonalCodelco = esCodelco(rit.eecc);
 
-  const toggleRf = (code: string) => set("rfs", rit.rfs.includes(code) ? rit.rfs.filter((c) => c !== code) : [...rit.rfs, code].sort());
+  // «No aplica» es excluyente: marcarlo borra los RF marcados, y marcar un RF borra el «No aplica».
+  const toggleRf = (code: string) => {
+    if (rit.rfs.includes(code)) return set("rfs", rit.rfs.filter((c) => c !== code));
+    if (code === RF_NA) return set("rfs", [RF_NA]);
+    set("rfs", [...rit.rfs.filter((c) => c !== RF_NA), code].sort());
+  };
 
   // Sin señal: la RIT validada se guarda en este equipo y se envía sola cuando vuelve la conexión.
   const guardarSinRed = () => {
@@ -534,6 +541,18 @@ export default function RitForm({ catalogo = CATALOGO_VACIO }: { catalogo?: Cata
             );
           })}
         </div>
+        {/* Turnos sin ningún RF presente: excluyente con los de arriba */}
+        <button
+          type="button"
+          {...f(`[data-rf="${RF_NA}"]`, `N/A · ${RF_NA_NOMBRE}`)}
+          onClick={() => toggleRf(RF_NA)}
+          aria-pressed={rit.rfs.includes(RF_NA)}
+          className={`flex w-full items-center gap-3 rounded-lg border px-3 py-2.5 text-left text-sm transition ${rit.rfs.includes(RF_NA) ? "border-grafito bg-grafito-claro" : "border-grafito-linea bg-white hover:bg-grafito-claro"}`}
+        >
+          <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded border-2 text-[11px] font-bold ${rit.rfs.includes(RF_NA) ? "border-grafito bg-grafito text-white" : "border-grafito"}`}>{rit.rfs.includes(RF_NA) ? "✓" : ""}</span>
+          <span className="w-11 shrink-0 font-bold text-grafito">N/A</span>
+          <span>{RF_NA_NOMBRE} en este turno</span>
+        </button>
       </section>
 
       {/* 3 · Actividades */}
@@ -583,6 +602,7 @@ export default function RitForm({ catalogo = CATALOGO_VACIO }: { catalogo?: Cata
                         }}
                       >
                         <option value="">RF N.º…</option>
+                        <option value={RF_NA}>N/A · No aplica RF</option>
                         {RF.map((r) => (
                           <option key={r.code} value={r.code}>{r.code} · {r.name}</option>
                         ))}
@@ -590,9 +610,9 @@ export default function RitForm({ catalogo = CATALOGO_VACIO }: { catalogo?: Cata
                       <input className="input" maxLength={1000} placeholder="Riesgo / evento top" value={an.riesgo} onChange={(e) => updAn(i, j, { riesgo: e.target.value })} />
                     </div>
                     <input {...f(enAn(i, j, "cons"), `Actividad ${turno}${i + 1} · consecuencia ${j + 1}`)} className="input" maxLength={1000} placeholder="Consecuencia" value={an.consecuencia} onChange={(e) => updAn(i, j, { consecuencia: e.target.value })} />
-                    {rf && (
-                      <fieldset {...f(enAn(i, j, "ctrl"), `Actividad ${turno}${i + 1} · controles críticos ${j + 1}`)}>
-                        <legend className="label">Controles críticos verificados</legend>
+                    <fieldset {...f(enAn(i, j, "ctrl"), `Actividad ${turno}${i + 1} · controles críticos ${j + 1}`)}>
+                      <legend className="label">Controles críticos verificados</legend>
+                      {rf && (
                         <div className="grid gap-1.5">
                           {rf.controles.map((c) => {
                             const code = `${rf.code}-${c.code}`;
@@ -612,8 +632,9 @@ export default function RitForm({ catalogo = CATALOGO_VACIO }: { catalogo?: Cata
                             );
                           })}
                         </div>
-                      </fieldset>
-                    )}
+                      )}
+                      <ControlesPropios valores={an.controles} onChange={(v) => updAn(i, j, { controles: v })} />
+                    </fieldset>
                     {a.analisis.length > 1 && (
                       <button type="button" className="text-xs font-semibold text-grafito-medio underline" onClick={() => updAct(i, { analisis: a.analisis.filter((_, m) => m !== j) })}>
                         Quitar fila de análisis
@@ -776,6 +797,57 @@ function Campo({ label, className = "", foco, children }: { label: string; class
       <span className="label">{label}</span>
       {children}
     </label>
+  );
+}
+
+/**
+ * Controles que el supervisor agrega en terreno, fuera del catálogo del RF.
+ * Se guardan en la misma lista que los del catálogo: lo que no tiene forma de código (RF01-CCP2) es texto libre.
+ */
+function ControlesPropios({ valores, onChange }: { valores: string[]; onChange: (v: string[]) => void }) {
+  const [texto, setTexto] = useState("");
+  const propios = valores.filter((c) => !CONTROL_DE_CATALOGO.test(c));
+  const lleno = valores.length >= MAX_CONTROLES_POR_RIESGO;
+  const agregar = () => {
+    const v = texto.trim();
+    if (!v || lleno || valores.includes(v)) return;
+    onChange([...valores, v]);
+    setTexto("");
+  };
+  return (
+    <div className="mt-2 space-y-1.5">
+      {propios.length > 0 && (
+        <ul className="flex flex-wrap gap-1.5">
+          {propios.map((c) => (
+            <li key={c} className="inline-flex max-w-full items-start gap-1.5 rounded-md bg-white px-2 py-1 text-sm ring-1 ring-grafito-linea">
+              <span className="min-w-0 break-words">{c}</span>
+              <button type="button" aria-label={`Quitar control ${c}`} className="shrink-0 font-bold text-grafito-medio hover:text-naranjo-oscuro" onClick={() => onChange(valores.filter((x) => x !== c))}>
+                ×
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="flex gap-2">
+        <input
+          className="input"
+          maxLength={200}
+          placeholder={lleno ? "Máximo de controles alcanzado" : "Agregar un control propio de terreno"}
+          value={texto}
+          disabled={lleno}
+          onChange={(e) => setTexto(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              agregar();
+            }
+          }}
+        />
+        <button type="button" className="btn-ghost shrink-0" onClick={agregar} disabled={!texto.trim() || lleno}>
+          Agregar
+        </button>
+      </div>
+    </div>
   );
 }
 
