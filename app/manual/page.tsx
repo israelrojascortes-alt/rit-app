@@ -38,9 +38,9 @@ const SECCIONES: Seccion[] = [
     pasos: [
       "Toque «Nueva RIT».",
       "1 · Identificación: fecha, turno (A o B), gerencia, superintendencia, área, supervisor y N.º de asistentes. Las listas muestran sugerencias; si no encuentra la suya, escríbala.",
-      "2 · Marque los riesgos de fatalidad (RF) presentes en el turno.",
+      "2 · Marque los riesgos de fatalidad (RF) presentes en el turno. Si en el turno no hay ninguno, marque «N/A · No aplica Riesgo de Fatalidad»: esa opción es excluyente, al marcarla se sueltan los RF marcados.",
       "3 · Registre las actividades del turno (hasta 6). Para cada una responda SÍ, NO o N/A a los 4 ítems de preparación (instructivos/PTS, materiales, herramientas, EPP). N/A es para lo que no corresponde a esa actividad; solo los NO marcan la actividad como no preparada.",
-      "En cada actividad agregue el análisis de riesgo: RF, evento top, consecuencia y controles críticos verificados. Al elegir un RF en el análisis, se marca solo en el punto 2.",
+      "En cada actividad agregue el análisis de riesgo: RF, evento top, consecuencia y controles críticos verificados. Al elegir un RF en el análisis, se marca solo en el punto 2. Si la actividad no tiene RF asociado, elija «N/A · No aplica RF». Además de los controles del catálogo puede escribir controles propios de terreno y agregarlos con el botón Agregar.",
       "4 y 5 · Aportes a la gestión de riesgos y reconocimientos (el último día del turno).",
       "Arriba ve la cartilla en vivo, enfocada en lo que está escribiendo. «Ver cartilla» la muestra completa.",
       "Toque «Enviar RIT». Si falta algo, la app se lo indica en rojo arriba del formulario.",
