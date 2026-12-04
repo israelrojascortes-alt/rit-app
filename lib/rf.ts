@@ -599,3 +599,14 @@ export const RF: RiesgoFatalidad[] = [
 ];
 
 export const RF_BY_CODE: Record<string, RiesgoFatalidad> = Object.fromEntries(RF.map((r) => [r.code, r]));
+
+/**
+ * Marca de «sin riesgo de fatalidad». Se guarda como un código más, tanto en los RF del turno
+ * como en una fila de análisis, pero no es un RF: queda fuera de RF/RF_BY_CODE para que no
+ * aparezca en los catálogos ni en las estadísticas por RF.
+ */
+export const RF_NA = "NA";
+export const RF_NA_NOMBRE = "No aplica Riesgo de Fatalidad";
+
+/** Código tal como se muestra en pantalla y en la cartilla. */
+export const etiquetaRf = (code: string) => (code === RF_NA ? "N/A" : code);

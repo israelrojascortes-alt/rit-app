@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { RF_BY_CODE } from "./rf";
+import { RF_BY_CODE, RF_NA } from "./rf";
 
 export const MAX_ACTIVIDADES_POR_TURNO = 6;
 export type Turno = "A" | "B";
@@ -22,14 +22,18 @@ export const normalizaPrep = (v: unknown): RespuestaPrep =>
   v === true ? "si" : v === false ? "no" : v === "si" || v === "no" || v === "na" ? v : null;
 
 const texto = (max = 1000) => z.string().trim().max(max, `No puede pasar de ${max} caracteres`);
-const rfCode = z.string().refine((c) => c === "" || c in RF_BY_CODE, "RF no válido");
+const rfCode = z.string().refine((c) => c === "" || c === RF_NA || c in RF_BY_CODE, "RF no válido");
+
+/** Control tomado del catálogo del RF (p. ej. RF01-CCP2); cualquier otro texto es un control propio de terreno. */
+export const CONTROL_DE_CATALOGO = /^RF\d{2}-CC[PM]\d$/;
+export const MAX_CONTROLES_POR_RIESGO = 20;
 const siNo = z.preprocess((v) => (v === true ? "si" : v === false ? "no" : v), z.enum(RESPUESTAS_PREP).nullable());
 
 export const analisisSchema = z.object({
   rf: rfCode,
   riesgo: texto(),
   consecuencia: texto(),
-  controles: z.array(z.string().regex(/^RF\d{2}-CC[PM]\d$/)).max(20, "Máximo 20 controles por riesgo"),
+  controles: z.array(texto(200).min(1, "Escriba el control")).max(MAX_CONTROLES_POR_RIESGO, `Máximo ${MAX_CONTROLES_POR_RIESGO} controles por riesgo`),
 });
 
 export const actividadSchema = z.object({
@@ -60,16 +64,19 @@ export const ritSchema = z
     reconocimientos: z.array(z.object({ quien: texto(120).min(1), motivo: texto() })).max(10, "Máximo 10 reconocimientos"),
   })
   .superRefine((r, ctx) => {
+    if (r.rfs.includes(RF_NA) && r.rfs.length > 1)
+      ctx.addIssue({ code: "custom", message: "Si marca «No aplica Riesgo de Fatalidad» no puede marcar otros RF del turno", path: ["rfs"] });
     r.actividades.forEach((a, i) => {
       if (ITEMS_PREPARACION.some((it) => a[it.key] === null))
         ctx.addIssue({ code: "custom", message: `Actividad ${r.turno}${i + 1}: responda SÍ, NO o N/A en los 4 ítems de preparación`, path: ["actividades", i] });
     });
     r.actividades.forEach((a, i) =>
       a.analisis.forEach((an, j) => {
-        if (an.rf && !r.rfs.includes(an.rf))
+        if (an.rf && an.rf !== RF_NA && !r.rfs.includes(an.rf))
           ctx.addIssue({ code: "custom", message: `${an.rf} se analiza en una actividad pero no está marcado como RF del turno`, path: ["actividades", i, "analisis", j, "rf"] });
-        if (an.controles.some((c) => !c.startsWith(an.rf + "-")))
-          ctx.addIssue({ code: "custom", message: "Los controles deben corresponder al RF de la fila", path: ["actividades", i, "analisis", j, "controles"] });
+        // Los controles propios de terreno son texto libre; solo los del catálogo deben ser del RF de la fila.
+        if (an.controles.some((c) => CONTROL_DE_CATALOGO.test(c) && !c.startsWith(an.rf + "-")))
+          ctx.addIssue({ code: "custom", message: "Los controles del catálogo deben corresponder al RF de la fila", path: ["actividades", i, "analisis", j, "controles"] });
       }),
     );
   });
