@@ -158,7 +158,14 @@ export function Cartilla({ rit, borrador = false }: { rit: CartillaData; borrado
               return Array.from({ length: rows }).map((__, m) => {
                 const x = a?.analisis[m];
                 return (
-                  <tr key={`${k}-${m}`} data-act={k} data-an={m} className={m === 0 ? "border-t-[0.4mm] border-t-grafito" : ""}>
+                  <tr
+                    key={`${k}-${m}`}
+                    data-act={k}
+                    data-an={m}
+                    // Recuadro sin actividad: queda para escribir a mano, pero AjusteCartilla lo suelta si falta espacio.
+                    data-relleno={a ? undefined : k}
+                    className={m === 0 ? "border-t-[0.4mm] border-t-grafito" : ""}
+                  >
                     {m === 0 && (
                       <td rowSpan={rows} data-c="desc" className={`${td} align-top`}>
                         <b className="text-naranjo-oscuro">{turno}{k + 1}</b> {a?.descripcion}
