@@ -3,7 +3,7 @@ import { RF_BY_CODE } from "./rf";
 
 export const MAX_ACTIVIDADES_POR_TURNO = 6;
 export type Turno = "A" | "B";
-export const MAX_ANALISIS_POR_ACTIVIDAD = 6;
+export const MAX_ANALISIS_POR_ACTIVIDAD = 10;
 export const ITEMS_PREPARACION = [
   { key: "instructivos", label: "Instructivos y/o PTS" },
   { key: "materiales", label: "Materiales" },
