@@ -1,4 +1,6 @@
 /* eslint-disable @next/next/no-img-element */
+import type { CSSProperties } from "react";
+import { AjusteCartilla } from "./AjusteCartilla";
 import { RF } from "@/lib/rf";
 import { ITEMS_PREPARACION, MAX_ACTIVIDADES_POR_TURNO, type ItemKey, type RespuestaPrep } from "@/lib/validacion";
 
@@ -26,8 +28,28 @@ export type CartillaData = {
 /** Ancho natural de la cartilla (A3 horizontal menos márgenes) en píxeles CSS. */
 export const CARTILLA_ANCHO_PX = Math.round(406 * 3.7795);
 
-const Box = ({ on }: { on?: boolean | null }) => (
-  <span className={`inline-flex h-[3.2mm] w-[3.2mm] items-center justify-center border border-grafito text-[2.6mm] font-bold leading-none ${on ? "bg-grafito text-white" : ""}`}>
+/** Filas que ocupa la tabla de actividades: cada actividad usa una fila por riesgo, con dos como mínimo. */
+export const filasCartilla = (actividades: { analisis: unknown[] }[]) =>
+  Array.from({ length: MAX_ACTIVIDADES_POR_TURNO }, (_, k) => Math.max(2, actividades[k]?.analisis.length ?? 0)).reduce((a, b) => a + b, 0);
+
+/**
+ * La cartilla debe caber en una sola hoja A3 horizontal (283 mm útiles de alto).
+ * Cuando el turno trae muchos riesgos se reduce la letra y el alto de las filas en vez de pasar a una segunda hoja.
+ * Tramos medidos sobre la cartilla impresa; 1 = tamaño normal.
+ */
+export function escalaCartilla(filas: number) {
+  if (filas <= 18) return 1;
+  if (filas <= 24) return 0.8;
+  return 0.64;
+}
+
+/** Casilla de verificación. Con `escala` sigue el tamaño reducido de la tabla de actividades. */
+const Box = ({ on, escala = false }: { on?: boolean | null; escala?: boolean }) => (
+  <span
+    className={`inline-flex items-center justify-center border border-grafito font-bold leading-none ${
+      escala ? "h-[calc(3.2mm*var(--e))] w-[calc(3.2mm*var(--e))] text-[calc(2.6mm*var(--e))]" : "h-[3.2mm] w-[3.2mm] text-[2.6mm]"
+    } ${on ? "bg-grafito text-white" : ""}`}
+  >
     {on ? "✓" : ""}
   </span>
 );
@@ -38,9 +60,16 @@ export function Cartilla({ rit, borrador = false }: { rit: CartillaData; borrado
   const td = "border border-[#BDBDBD] px-[1.2mm] align-middle";
   const th = "border border-[#BDBDBD] bg-grafito px-[1mm] py-[0.8mm] text-center font-bold text-white";
   const turno = rit.turno || "";
+  // Escala inicial según el número de filas; AjusteCartilla la corrige midiendo el alto real.
+  const e = escalaCartilla(filasCartilla(rit.actividades));
 
   return (
-    <article className="relative w-[406mm] bg-white text-[2.75mm] leading-tight text-[#2B2B2B] print:w-full">
+    <article
+      data-cartilla
+      style={{ "--e": e, "--a": e < 1 ? 1 : 0 } as CSSProperties}
+      className="relative w-[406mm] bg-white text-[2.75mm] leading-tight text-[#2B2B2B] print:w-full"
+    >
+      <AjusteCartilla />
       {/* Encabezado institucional */}
       <header className="flex items-center justify-between px-[7mm] pb-[2mm] pt-[3mm]">
         <div className="flex items-center gap-[3mm]">
@@ -63,7 +92,7 @@ export function Cartilla({ rit, borrador = false }: { rit: CartillaData; borrado
         <span data-c="banda" className="px-[1mm] text-[3.4mm] font-bold tracking-[0.2em]">{borrador ? "BORRADOR · " : ""}TURNO {turno || "–"}</span>
       </div>
 
-      <div className="space-y-[3mm] px-[7mm] py-[3mm]">
+      <div className="space-y-[calc(3mm-1.2mm*var(--a))] px-[7mm] py-[calc(3mm-1.2mm*var(--a))]">
         {/* Identificación */}
         <table className="w-full table-fixed border-collapse">
           <tbody>
@@ -74,7 +103,7 @@ export function Cartilla({ rit, borrador = false }: { rit: CartillaData; borrado
             ].map((row, i) => (
               <tr key={i}>
                 {row.map(([k, v, key], j) => (
-                  <td key={j} data-k={key || undefined} className={`${td} h-[6mm]`}>
+                  <td key={j} data-k={key || undefined} className={`${td} h-[calc(6mm-1.2mm*var(--a))]`}>
                     {k && (<><b className="text-grafito">{k}:</b> {v}</>)}
                   </td>
                 ))}
@@ -84,12 +113,12 @@ export function Cartilla({ rit, borrador = false }: { rit: CartillaData; borrado
         </table>
 
         {/* RF del turno */}
-        <div data-z="rf" className="rounded-[1.5mm] bg-grafito-claro px-[3mm] py-[2mm]">
-          <p className="mb-[1.5mm] font-bold tracking-wide text-grafito">
+        <div data-z="rf" className="rounded-[1.5mm] bg-grafito-claro px-[3mm] py-[calc(2mm-0.8mm*var(--a))]">
+          <p className="mb-[calc(1.5mm-0.7mm*var(--a))] font-bold tracking-wide text-grafito">
             <span className="mr-[1.5mm] inline-block h-[2.4mm] w-[2.4mm] bg-naranjo" />
             RIESGOS DE FATALIDAD PRESENTES EN EL TURNO
           </p>
-          <div className="grid grid-cols-7 gap-x-[3mm] gap-y-[1.4mm]">
+          <div className="grid grid-cols-7 gap-x-[3mm] gap-y-[calc(1.4mm-0.7mm*var(--a))]">
             {RF.map((r) => (
               <div key={r.code} data-rf={r.code} className="flex items-center gap-[1.4mm]">
                 <Box on={rit.rfs.includes(r.code)} />
@@ -100,12 +129,16 @@ export function Cartilla({ rit, borrador = false }: { rit: CartillaData; borrado
           </div>
         </div>
 
-        {/* Actividades del turno */}
-        <table className="w-full table-fixed border-collapse">
+        {/* Actividades del turno · la letra y el alto de las filas se reducen cuando hay muchos riesgos */}
+        <table className="w-full table-fixed border-collapse text-[calc(2.75mm*var(--e))] leading-[1.18] [&_th]:py-[calc(0.8mm*var(--e))] [&_th]:text-[calc(2.75mm*var(--e))]">
+          {/* Apretada: las columnas de preparación ceden ancho a riesgo y consecuencia, así el texto envuelve menos y la letra baja menos. */}
           <colgroup>
-            <col className="w-[48mm]" />
-            {ITEMS_PREPARACION.map((i) => (<col key={i.key} className="w-[21mm]" />))}
-            <col className="w-[13mm]" /><col className="w-[66mm]" /><col className="w-[62mm]" /><col />
+            <col className="w-[calc(48mm-4mm*var(--a))]" />
+            {ITEMS_PREPARACION.map((i) => (<col key={i.key} className="w-[calc(21mm-6mm*var(--a))]" />))}
+            <col className="w-[calc(13mm-2mm*var(--a))]" />
+            <col className="w-[calc(66mm+12mm*var(--a))]" />
+            <col className="w-[calc(62mm+10mm*var(--a))]" />
+            <col />
           </colgroup>
           <thead>
             <tr>
@@ -114,7 +147,7 @@ export function Cartilla({ rit, borrador = false }: { rit: CartillaData; borrado
               <th colSpan={4} className={`${th} bg-naranjo`}>ANÁLISIS DE RIESGO Y CONTROLES</th>
             </tr>
             <tr>
-              {ITEMS_PREPARACION.map((i) => (<th key={i.key} className={`${th} text-[2.3mm]`}>{i.label.toUpperCase()}</th>))}
+              {ITEMS_PREPARACION.map((i) => (<th key={i.key} className={`${th} !text-[calc(2.3mm*var(--e))]`}>{i.label.toUpperCase()}</th>))}
               {["RF N.º", "RIESGO / EVENTO TOP", "CONSECUENCIA", "CONTROLES CRÍTICOS VERIFICADOS"].map((h) => (<th key={h} className={`${th} bg-naranjo-oscuro`}>{h}</th>))}
             </tr>
           </thead>
@@ -133,12 +166,12 @@ export function Cartilla({ rit, borrador = false }: { rit: CartillaData; borrado
                     )}
                     {m === 0 && ITEMS_PREPARACION.map((it) => (
                       <td key={it.key} rowSpan={rows} data-c={`prep ${it.key}`} className={`${td} text-center ${a?.[it.key] === "no" ? "bg-naranjo-claro" : ""}`}>
-                        <span className="inline-flex items-center gap-[0.6mm] text-[2.1mm] font-bold text-grafito-medio">
-                          SÍ <Box on={a?.[it.key] === "si"} /> NO <Box on={a?.[it.key] === "no"} /> N/A <Box on={a?.[it.key] === "na"} />
+                        <span className="inline-flex items-center gap-[calc(0.6mm*var(--e))] text-[calc(2.1mm*var(--e))] font-bold text-grafito-medio">
+                          SÍ <Box escala on={a?.[it.key] === "si"} /> NO <Box escala on={a?.[it.key] === "no"} /> N/A <Box escala on={a?.[it.key] === "na"} />
                         </span>
                       </td>
                     ))}
-                    <td data-c="an rf" className={`${td} h-[5.6mm] font-bold text-naranjo-oscuro`}>{x?.rf}</td>
+                    <td data-c="an rf" className={`${td} h-[calc(5.6mm*var(--e))] font-bold text-naranjo-oscuro`}>{x?.rf}</td>
                     <td data-c="an riesgo" className={td}>{x?.riesgo}</td>
                     <td data-c="an cons" className={td}>{x?.consecuencia}</td>
                     <td data-c="an ctrl" className={td}>{x?.controles.join(", ")}</td>
@@ -164,7 +197,7 @@ export function Cartilla({ rit, borrador = false }: { rit: CartillaData; borrado
                 <thead><tr>{b.h.map((h) => (<th key={h} className={th}>{h}</th>))}</tr></thead>
                 <tbody>
                   {Array.from({ length: Math.max(3, b.rows.length) }).map((_, i) => (
-                    <tr key={i} data-i={i}>{b.h.map((h, j) => (<td key={h} className={`${td} h-[5mm]`}>{b.rows[i]?.[j]}</td>))}</tr>
+                    <tr key={i} data-i={i}>{b.h.map((h, j) => (<td key={h} className={`${td} h-[calc(5mm-1mm*var(--a))]`}>{b.rows[i]?.[j]}</td>))}</tr>
                   ))}
                 </tbody>
               </table>
