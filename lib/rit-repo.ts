@@ -198,7 +198,9 @@ function where(f: Filtros) {
   return { sql: conds.length ? "WHERE " + conds.join(" AND ") : "", params };
 }
 
-export async function listarRits(f: Filtros, limit = 300): Promise<RitResumen[]> {
+export const POR_PAGINA = 300;
+
+export async function listarRits(f: Filtros, limit = POR_PAGINA, offset = 0): Promise<RitResumen[]> {
   const d = await db();
   const w = where(f);
   const rows = await d.query(
@@ -209,7 +211,7 @@ export async function listarRits(f: Filtros, limit = 300): Promise<RitResumen[]>
        ${w.sql}
       GROUP BY r.id
       ORDER BY r.fecha DESC, r.creado_en DESC
-      LIMIT ${Number(limit)}`,
+      LIMIT ${Number(limit)} OFFSET ${Number(offset)}`,
     w.params,
   );
   return rows.map((r) => ({
