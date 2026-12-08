@@ -3,9 +3,9 @@ import { cookies } from "next/headers";
 import { Shell } from "@/components/Shell";
 import { COOKIE_ADMIN, esSelloValido } from "@/lib/admin";
 import { contarPendientes } from "@/lib/solicitudes";
-import { estadisticas, listarRits, opcionesFiltro } from "@/lib/rit-repo";
+import { estadisticas, listarRits, opcionesFiltro, POR_PAGINA } from "@/lib/rit-repo";
 import { filtrosDe, qs } from "@/lib/filtros";
-import { RF_BY_CODE } from "@/lib/rf";
+import { RF_BY_CODE, RF_NA, RF_NA_NOMBRE } from "@/lib/rf";
 import { limpiarDemoAntigua } from "@/lib/demo";
 import { panelDemoActivo } from "@/lib/ajustes";
 import { SoloAdmin } from "@/components/SoloAdmin";
@@ -27,11 +27,28 @@ export default async function Panel({ searchParams }: { searchParams: Record<str
   // La vista de demostración solo existe mientras el administrador la tenga activa.
   if (!demoActivo) f.vista = undefined;
   const esVistaDemo = f.vista === "demo";
-  if (!f.desde && !f.hasta) { f.desde = dia(-29); f.hasta = dia(0); }
-  const [st, lista, op, hoy] = await Promise.all([estadisticas(f), listarRits(f), opcionesFiltro(esVistaDemo), estadisticas({ ...f, desde: dia(0), hasta: dia(0) })]);
+  // Sin fechas elegidas el panel parte en los últimos 30 días; el botón «Todo el periodo» quita ese recorte.
+  const todoElPeriodo = searchParams.periodo === "todo";
+  if (!f.desde && !f.hasta && !todoElPeriodo) { f.desde = dia(-29); f.hasta = dia(0); }
+  const pagina = Math.max(1, Number(searchParams.pagina) || 1);
+  const [st, lista, op, hoy] = await Promise.all([
+    estadisticas(f),
+    listarRits(f, POR_PAGINA, (pagina - 1) * POR_PAGINA),
+    opcionesFiltro(esVistaDemo),
+    estadisticas({ ...f, desde: dia(0), hasta: dia(0) }),
+  ]);
+  // estadisticas() cuenta todas las RIT del filtro, sin el tope de la tabla.
+  const total = st.rits;
+  const paginas = Math.max(1, Math.ceil(total / POR_PAGINA));
+  const desdeN = total === 0 ? 0 : (pagina - 1) * POR_PAGINA + 1;
+  const hastaN = Math.min(pagina * POR_PAGINA, total);
+  const enlace = (p: number) => `/panel?${new URLSearchParams({ ...(todoElPeriodo ? { periodo: "todo" } : {}), ...Object.fromEntries(new URLSearchParams(qs(f))), ...(p > 1 ? { pagina: String(p) } : {}) }).toString()}`;
   const esAdmin = await esSelloValido(cookies().get(COOKIE_ADMIN)?.value);
   const pendientes = esAdmin ? await contarPendientes().catch(() => 0) : 0;
-  const maxRf = Math.max(1, ...st.rf.map((r) => r.n));
+  // «No aplica» no es un RF: se cuenta aparte y no compite en el ranking de RF declarados.
+  const rfDeclarados = st.rf.filter((r) => r.rf !== RF_NA);
+  const sinRf = st.rf.find((r) => r.rf === RF_NA)?.n ?? 0;
+  const maxRf = Math.max(1, ...rfDeclarados.map((r) => r.n));
   const maxEecc = Math.max(1, ...st.porEecc.map((e) => e.n));
   const pctNo = st.actividades ? Math.round((st.noPreparadas / st.actividades) * 100) : 0;
 
@@ -66,6 +83,7 @@ export default async function Panel({ searchParams }: { searchParams: Record<str
         </div>
       )}
       <form className={`card mb-5 grid ${esVistaDemo ? "ring-2 ring-amber-400" : ""} gap-3 sm:grid-cols-2 lg:grid-cols-[150px_150px_110px_1fr_1fr_1fr_auto]`} method="get">
+        {todoElPeriodo && <input type="hidden" name="periodo" value="todo" />}
         {esVistaDemo && <input type="hidden" name="vista" value="demo" />}
         <label><span className="label">Desde</span><input type="date" name="desde" defaultValue={f.desde} className="input" /></label>
         <label><span className="label">Hasta</span><input type="date" name="hasta" defaultValue={f.hasta} className="input" /></label>
@@ -79,7 +97,14 @@ export default async function Panel({ searchParams }: { searchParams: Record<str
           <select name="eecc" defaultValue={f.eecc ?? ""} className="input"><option value="">Todas</option>{op.eecc.map((g) => <option key={g}>{g}</option>)}</select>
         </label>
         <label><span className="label">Buscar</span><input name="q" defaultValue={f.q} placeholder="Supervisor, área, contrato…" className="input" /></label>
-        <div className="flex items-end gap-2"><button className="btn-dark">Filtrar</button><Link href={esVistaDemo ? "/panel?vista=demo" : "/panel"} className="btn-ghost">Limpiar</Link></div>
+        <div className="flex flex-wrap items-end gap-2">
+          <button className="btn-dark">Filtrar</button>
+          {/* Sin fechas el panel muestra solo los últimos 30 días; este atajo quita ese recorte. */}
+          <Link href={esVistaDemo ? "/panel?vista=demo&periodo=todo" : "/panel?periodo=todo"} className="btn-ghost" aria-current={todoElPeriodo ? "page" : undefined}>
+            Todo el periodo
+          </Link>
+          <Link href={esVistaDemo ? "/panel?vista=demo" : "/panel"} className="btn-ghost">Limpiar</Link>
+        </div>
       </form>
 
       <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
@@ -96,9 +121,9 @@ export default async function Panel({ searchParams }: { searchParams: Record<str
         <section className="card">
           <h2 className="section-title mb-1">RF más declarados en el período</h2>
           <p className="mb-3 text-xs text-grafito-medio">N.º de RIT en que se marcó cada riesgo de fatalidad</p>
-          {st.rf.length === 0 ? <p className="text-sm text-grafito-medio">Sin datos en el período.</p> : (
+          {rfDeclarados.length === 0 ? <p className="text-sm text-grafito-medio">Sin datos en el período.</p> : (
             <ul className="space-y-1.5">
-              {st.rf.slice(0, 12).map((r) => (
+              {rfDeclarados.slice(0, 12).map((r) => (
                 <li key={r.rf} className="grid grid-cols-[190px_1fr_36px] items-center gap-2 text-sm">
                   <span className="truncate"><b className="text-naranjo-oscuro">{r.rf}</b> {RF_BY_CODE[r.rf]?.name}</span>
                   <span className="h-4 rounded-sm bg-naranjo" style={{ width: `${(r.n / maxRf) * 100}%` }} />
@@ -106,6 +131,11 @@ export default async function Panel({ searchParams }: { searchParams: Record<str
                 </li>
               ))}
             </ul>
+          )}
+          {sinRf > 0 && (
+            <p className="mt-3 border-t border-grafito-linea pt-2 text-xs text-grafito-medio">
+              <b className="text-grafito">N/A · {RF_NA_NOMBRE}</b>: {sinRf.toLocaleString("es-CL")} RIT
+            </p>
           )}
         </section>
         <section className="card">
@@ -153,7 +183,15 @@ export default async function Panel({ searchParams }: { searchParams: Record<str
       </section>
 
       <section className="card">
-        <h2 className="section-title mb-3">RIT enviadas ({lista.length}{lista.length === 300 ? "+" : ""})</h2>
+        <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <h2 className="section-title">RIT enviadas ({total.toLocaleString("es-CL")})</h2>
+          {total > 0 && (
+            <p className="text-sm text-grafito-medio">
+              Mostrando {desdeN.toLocaleString("es-CL")}–{hastaN.toLocaleString("es-CL")}
+              {paginas > 1 && <> · página {pagina} de {paginas}</>}
+            </p>
+          )}
+        </div>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[860px] text-left text-sm">
             <thead className="border-b-2 border-grafito text-xs text-grafito-medio">
@@ -179,6 +217,13 @@ export default async function Panel({ searchParams }: { searchParams: Record<str
             </tbody>
           </table>
         </div>
+        {paginas > 1 && (
+          <nav className="mt-4 flex items-center justify-between gap-3" aria-label="Paginación de RIT">
+            {pagina > 1 ? <Link href={enlace(pagina - 1)} className="btn-ghost">← Anteriores</Link> : <span />}
+            <span className="text-sm text-grafito-medio">Página {pagina} de {paginas}</span>
+            {pagina < paginas ? <Link href={enlace(pagina + 1)} className="btn-ghost">Siguientes →</Link> : <span />}
+          </nav>
+        )}
       </section>
     </Shell>
   );
