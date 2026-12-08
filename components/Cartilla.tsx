@@ -2,7 +2,7 @@
 import type { CSSProperties } from "react";
 import { AjusteCartilla } from "./AjusteCartilla";
 import { RF, RF_NA, RF_NA_NOMBRE, etiquetaRf } from "@/lib/rf";
-import { ITEMS_PREPARACION, MAX_ACTIVIDADES_POR_TURNO, type ItemKey, type RespuestaPrep } from "@/lib/validacion";
+import { ETIQUETA_PREP, ITEMS_PREPARACION, MAX_ACTIVIDADES_POR_TURNO, RESPUESTAS_PREP, type ItemKey, type RespuestaPrep } from "@/lib/validacion";
 
 /** Datos mínimos para dibujar la cartilla: sirve tanto para una RIT guardada como para el borrador en edición. */
 export type CartillaData = {
@@ -178,8 +178,13 @@ export function Cartilla({ rit, borrador = false }: { rit: CartillaData; borrado
                     )}
                     {m === 0 && ITEMS_PREPARACION.map((it) => (
                       <td key={it.key} rowSpan={rows} data-c={`prep ${it.key}`} className={`${td} text-center ${a?.[it.key] === "no" ? "bg-naranjo-claro" : ""}`}>
-                        <span className="inline-flex items-center gap-[calc(0.6mm*var(--e))] text-[calc(2.1mm*var(--e))] font-bold text-grafito-medio">
-                          SÍ <Box escala on={a?.[it.key] === "si"} /> NO <Box escala on={a?.[it.key] === "no"} /> N/A <Box escala on={a?.[it.key] === "na"} />
+                        {/* Cada opción viaja junta con su casilla; si las tres no caben en el ancho, la última baja de línea en vez de salirse. */}
+                        <span className="flex flex-wrap items-center justify-center gap-x-[calc(1mm*var(--e))] gap-y-[calc(0.3mm*var(--e))] text-[calc(2mm*var(--e))] font-bold leading-none text-grafito-medio">
+                          {RESPUESTAS_PREP.map((v) => (
+                            <span key={v} className="inline-flex items-center gap-[calc(0.5mm*var(--e))] whitespace-nowrap">
+                              {ETIQUETA_PREP[v]} <Box escala on={a?.[it.key] === v} />
+                            </span>
+                          ))}
                         </span>
                       </td>
                     ))}
