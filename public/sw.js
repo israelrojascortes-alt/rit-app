@@ -1,7 +1,7 @@
 // Service worker RIT DRT: permite instalar la app y usar el formulario, la guía y las preguntas sin señal.
 // Las RIT llenadas sin señal se guardan en el equipo (lib/pendientes.ts) y se envían al volver la conexión.
 // El panel, la configuración y la API siempre usan la red (esos datos no se guardan en caché).
-const CACHE = "rit-drt-v9";
+const CACHE = "rit-drt-v10";
 const PAGINAS = ["/", "/rit/nueva", "/guia", "/preguntas", "/manual"];
 const ARCHIVOS = ["/icons/icon-192.png", "/logos/codelco.png", "/logos/seguridad-salud-bienestar.png", "/logos/5-valores.png"];
 
