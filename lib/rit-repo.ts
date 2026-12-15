@@ -300,14 +300,16 @@ export async function estadisticas(f: Filtros) {
     w.params,
   );
   // Un contrato puede tener varias RIT de la misma empresa; el número lo identifica dentro de su gerencia.
-  const porContrato = await d.query<{ contrato: string; servicio: string; empresa: string; n: number; personas: number; gerencia: string; nGer: number }>(
-    `SELECT COALESCE(NULLIF(TRIM(r.n_contrato), ''), 'Sin N.º de contrato') AS contrato,
+  const porContrato = await d.query<{ contrato: string; servicio: string; empresa: string; propia: string; n: number; personas: number; gerencia: string; nGer: number }>(
+    // Las RIT de personal propio no llevan contrato: se separan por gerencia (CODELCO - GMP, CODELCO - GM…).
+    `SELECT (CASE WHEN ${EMPRESA} = 'CODELCO' THEN 'CODELCO' ELSE COALESCE(NULLIF(TRIM(r.n_contrato), ''), 'Sin N.º de contrato') END) AS contrato,
             ${EMPRESA} AS empresa,
+            (CASE WHEN ${EMPRESA} = 'CODELCO' THEN r.gerencia ELSE '' END) AS propia,
             mode() WITHIN GROUP (ORDER BY r.nombre_contrato) AS servicio,
             mode() WITHIN GROUP (ORDER BY r.gerencia) AS gerencia,
             COUNT(DISTINCT r.gerencia)::int AS "nGer",
             COUNT(*)::int AS n, COALESCE(SUM(r.n_asistentes), 0)::int AS personas
-       FROM rit r ${w.sql} GROUP BY 1, 2 ORDER BY n DESC, 1`,
+       FROM rit r ${w.sql} GROUP BY 1, 2, 3 ORDER BY n DESC, 1`,
     w.params,
   );
   // Personas (asistentes) y RIT separadas entre Codelco y las empresas colaboradoras.
@@ -335,7 +337,7 @@ export async function estadisticas(f: Filtros) {
     porGerencia: porGerencia.map((x) => ({ gerencia: x.gerencia, n: Number(x.n) })),
     porEecc: porEecc.map((x) => ({ eecc: x.eecc, n: Number(x.n), personas: Number(x.personas), gerencia: x.gerencia ?? "", nGer: Number(x.nGer) })),
     porContrato: porContrato.map((x) => ({
-      contrato: x.contrato, servicio: x.servicio ?? "", empresa: x.empresa,
+      contrato: x.contrato, servicio: x.servicio ?? "", empresa: x.empresa, propia: x.propia ?? "",
       n: Number(x.n), personas: Number(x.personas), gerencia: x.gerencia ?? "", nGer: Number(x.nGer),
     })),
     porOrigen: ["CODELCO", "EECC"].map((o) => {

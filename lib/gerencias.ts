@@ -47,6 +47,21 @@ const EQUIVALENCIAS: Record<string, string> = {
   PROYECTO: "Gerencia de Proyectos",
 };
 
+/** Sigla con que se nombra cada gerencia en la división (una sola por gerencia). */
+const SIGLA_DE: Record<string, string> = {
+  "Gerencia General": "GG",
+  "Gerencia de Administración": "GAD",
+  "Gerencia de Mina": "GM",
+  "Gerencia de Planta": "GPL",
+  "Gerencia de Proyectos": "GPRO",
+  "Gerencia de Recursos Mineros y Desarrollo": "GRMD",
+  "Gerencia de Seguridad y Salud Ocupacional": "GSSO",
+  "Gerencia de Servicios y Suministros": "GSS",
+  "Gerencia Mantenimiento Mina": "GMM",
+  "Gerencia Mantenimiento Planta": "GMP",
+  "Gerencia de Proyecto Lixiviación Clorurada": "GPLC",
+};
+
 const clave = (s: string) =>
   s
     .normalize("NFD")
@@ -65,6 +80,15 @@ for (const g of [...GERENCIAS_DRT, ...GERENCIAS_OTRAS]) {
   PORCLAVE.set(sinPrefijo(clave(g)), g);
 }
 for (const [k, g] of Object.entries(EQUIVALENCIAS)) PORCLAVE.set(k, g);
+
+/**
+ * Sigla de la gerencia («Gerencia Mantenimiento Planta» → «GMP»).
+ * Si no la reconoce devuelve el nombre tal cual, para no inventar siglas.
+ */
+export function siglaGerencia(valor: string | null | undefined): string {
+  const canon = normalizaGerencia(valor);
+  return SIGLA_DE[canon] ?? canon;
+}
 
 /**
  * ¿El nombre corresponde a una gerencia que la plataforma tiene mapeada?

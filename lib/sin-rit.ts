@@ -25,14 +25,17 @@ export async function empresasSinRit(f: Filtros): Promise<EmpresaSinRit[]> {
   const demo = f.vista === "demo";
 
   // Universo: empresas de los contratos del catálogo y empresas colaboradoras cargadas aparte.
+  // Solo contratos madre: los subcontratos (SC…-) y servicios SSEE (SE…-) no hacen RIT propias.
+  // Oper. Norte queda fuera: son contratos distritales que no participan del piloto de DRT.
   const cat = await d.query<{ empresa: string; contratos: number; gerencia: string; nGer: number }>(
     `SELECT empresa, COUNT(*)::int AS contratos,
             mode() WITHIN GROUP (ORDER BY gerencia) AS gerencia,
             COUNT(DISTINCT NULLIF(gerencia, ''))::int AS "nGer"
-       FROM catalogo WHERE tipo = 'contrato' AND TRIM(empresa) <> '' GROUP BY 1
-     UNION ALL
-     SELECT valor AS empresa, 0 AS contratos, '' AS gerencia, 0 AS "nGer"
-       FROM catalogo WHERE tipo = 'eecc' AND TRIM(valor) <> ''`,
+       FROM catalogo
+      WHERE tipo = 'contrato' AND TRIM(empresa) <> ''
+        AND valor !~* '^(SC|SE)[0-9]*-'
+        AND gerencia !~* 'oper[a-z.]*\\s*norte'
+      GROUP BY 1`,
   );
 
   // RIT del período filtrado y RIT de toda la plataforma (misma vista, sin las eliminadas).
