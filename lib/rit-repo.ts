@@ -242,10 +242,30 @@ export async function estadisticas(f: Filtros) {
        FROM rit r ${w.sql}`,
     w.params,
   );
+  // Preparación: los cuatro ítems de la cartilla, desglosados. Solo los NO cuentan como falta;
+  // 'na' es lo que no corresponde a esa actividad y NULL es lo que quedó sin responder.
+  const ITEMS_PREP = [
+    ["instructivos", "Instructivos / PTS"],
+    ["materiales", "Materiales"],
+    ["herramientas", "Herramientas"],
+    ["epp", "EPP"],
+  ] as const;
   const [act] = await d.query(
     `SELECT COUNT(a.id)::int AS actividades,
-            COUNT(a.id) FILTER (WHERE a.instructivos = 'no' OR a.materiales = 'no' OR a.herramientas = 'no' OR a.epp = 'no')::int AS no_prep
+            COUNT(a.id) FILTER (WHERE a.instructivos = 'no' OR a.materiales = 'no' OR a.herramientas = 'no' OR a.epp = 'no')::int AS no_prep,
+            ${ITEMS_PREP.map(([c]) =>
+              `COUNT(a.id) FILTER (WHERE a.${c} = 'no')::int AS ${c}_no,
+               COUNT(a.id) FILTER (WHERE a.${c} = 'na')::int AS ${c}_na,
+               COUNT(a.id) FILTER (WHERE a.${c} = 'si')::int AS ${c}_si,
+               COUNT(a.id) FILTER (WHERE a.${c} IS NULL)::int AS ${c}_nr`,
+            ).join(",\n            ")}
        FROM rit r JOIN actividad a ON a.rit_id = r.id ${w.sql}`,
+    w.params,
+  );
+  // Reparto entre los dos turnos; los días se cuentan aparte para poder mostrar el promedio diario.
+  const porTurno = await d.query<{ turno: string; n: number; dias: number }>(
+    `SELECT r.turno, COUNT(*)::int AS n, COUNT(DISTINCT r.fecha)::int AS dias
+       FROM rit r ${w.sql} GROUP BY 1 ORDER BY 1`,
     w.params,
   );
   const rf = await d.query<{ rf: string; n: number }>(
@@ -279,6 +299,14 @@ export async function estadisticas(f: Filtros) {
     eecc: Number(tot.eecc),
     actividades: Number(act.actividades),
     noPreparadas: Number(act.no_prep),
+    preparacion: ITEMS_PREP.map(([c, rotulo]) => ({
+      item: rotulo,
+      no: Number(act[`${c}_no`] ?? 0),
+      na: Number(act[`${c}_na`] ?? 0),
+      si: Number(act[`${c}_si`] ?? 0),
+      sinResp: Number(act[`${c}_nr`] ?? 0),
+    })),
+    porTurno: porTurno.map((x) => ({ turno: String(x.turno ?? "").trim(), n: Number(x.n), dias: Number(x.dias) })),
     rf: rf.map((x) => ({ rf: x.rf, n: Number(x.n) })),
     porGerencia: porGerencia.map((x) => ({ gerencia: x.gerencia, n: Number(x.n) })),
     porEecc: porEecc.map((x) => ({ eecc: x.eecc, n: Number(x.n) })),

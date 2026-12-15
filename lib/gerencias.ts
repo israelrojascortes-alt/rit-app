@@ -20,6 +20,9 @@ export const GERENCIAS_DRT = [
   "Gerencia Mantenimiento Planta",
 ] as const;
 
+/** Otras gerencias que aparecen en las RIT y también deben quedar escritas igual. */
+export const GERENCIAS_OTRAS = ["Gerencia de Proyecto Lixiviación Clorurada"] as const;
+
 /** Siglas de uso corriente en la división. */
 const SIGLAS: Record<string, string> = {
   GG: "Gerencia General",
@@ -35,6 +38,13 @@ const SIGLAS: Record<string, string> = {
   GSS: "Gerencia de Servicios y Suministros",
   GMM: "Gerencia Mantenimiento Mina",
   GMP: "Gerencia Mantenimiento Planta",
+  GPLC: "Gerencia de Proyecto Lixiviación Clorurada",
+};
+
+/** Escrituras sueltas que vienen del campo libre y corresponden a una gerencia conocida. */
+const EQUIVALENCIAS: Record<string, string> = {
+  "GERENCIA PROYECTO": "Gerencia de Proyectos",
+  PROYECTO: "Gerencia de Proyectos",
 };
 
 const clave = (s: string) =>
@@ -50,10 +60,11 @@ const clave = (s: string) =>
 const sinPrefijo = (k: string) => k.replace(/^GERENCIA\s+(DE\s+)?/, "");
 
 const PORCLAVE = new Map<string, string>();
-for (const g of GERENCIAS_DRT) {
+for (const g of [...GERENCIAS_DRT, ...GERENCIAS_OTRAS]) {
   PORCLAVE.set(clave(g), g);
   PORCLAVE.set(sinPrefijo(clave(g)), g);
 }
+for (const [k, g] of Object.entries(EQUIVALENCIAS)) PORCLAVE.set(k, g);
 
 /**
  * Devuelve el nombre canónico de la gerencia.
