@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { Shell } from "@/components/Shell";
 import { COOKIE_ADMIN, esSelloValido } from "@/lib/admin";
 import { contarPendientes } from "@/lib/solicitudes";
-import { estadisticas, listarRits, opcionesFiltro, POR_PAGINA } from "@/lib/rit-repo";
+import { enviadasHoy, estadisticas, listarRits, opcionesFiltro, POR_PAGINA } from "@/lib/rit-repo";
 import { filtrosDe, qs } from "@/lib/filtros";
 import { RF_BY_CODE, RF_NA, RF_NA_NOMBRE } from "@/lib/rf";
 import { GraficoDiario, GraficoSemana } from "@/components/GraficoDiario";
@@ -12,7 +12,7 @@ import { ListaBarras, type FilaBarra } from "@/components/ListaBarras";
 import { SinRit } from "@/components/SinRit";
 import { normalizaGerencia, siglaGerencia } from "@/lib/gerencias";
 import { GraficoHora } from "@/components/GraficoHora";
-import { diaCL, horaCL } from "@/lib/fechas";
+import { diaCL, fechaISOCL, horaCL } from "@/lib/fechas";
 import { empresasSinRit } from "@/lib/sin-rit";
 import { limpiarDemoAntigua } from "@/lib/demo";
 import { panelDemoActivo } from "@/lib/ajustes";
@@ -37,12 +37,13 @@ export default async function Panel({ searchParams }: { searchParams: Record<str
   const todoElPeriodo = searchParams.periodo === "todo";
   if (!f.desde && !f.hasta && !todoElPeriodo) { f.desde = dia(-29); f.hasta = dia(0); }
   const pagina = Math.max(1, Number(searchParams.pagina) || 1);
-  const [st, lista, op, hoy, sinRit] = await Promise.all([
+  const [st, lista, op, hoy, sinRit, enviadas] = await Promise.all([
     estadisticas(f),
     listarRits(f, POR_PAGINA, (pagina - 1) * POR_PAGINA),
     opcionesFiltro(esVistaDemo),
     estadisticas({ ...f, desde: dia(0), hasta: dia(0) }),
     empresasSinRit(f).catch(() => []),
+    enviadasHoy(f).catch(() => 0),
   ]);
   // estadisticas() cuenta todas las RIT del filtro, sin el tope de la tabla.
   const total = st.rits;
@@ -84,7 +85,7 @@ export default async function Panel({ searchParams }: { searchParams: Record<str
   const pctNo = st.actividades ? Math.round((st.noPreparadas / st.actividades) * 100) : 0;
 
   const kpis = [
-    { k: "RIT enviadas hoy", v: hoy.rits },
+    { k: "RIT enviadas hoy", v: enviadas, sub: `${hoy.rits.toLocaleString("es-CL")} con fecha de hoy` },
     { k: "RIT en el período", v: st.rits },
     { k: "Actividades registradas", v: st.actividades },
     { k: "Actividades no preparadas", v: `${st.noPreparadas}`, sub: `${pctNo}% del total`, alerta: st.noPreparadas > 0 },
@@ -265,16 +266,21 @@ export default async function Panel({ searchParams }: { searchParams: Record<str
           )}
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[860px] text-left text-sm">
+          <table className="w-full min-w-[940px] text-left text-sm">
             <thead className="border-b-2 border-grafito text-xs text-grafito-medio">
-              <tr><th className="py-2 pr-3">N.º</th><th className="pr-3">Fecha / envío</th><th className="pr-3">Turno</th><th className="pr-3">Gerencia</th><th className="pr-3">EECC / contrato</th><th className="pr-3">Área</th><th className="pr-3">Supervisor</th><th className="pr-3 text-right">Asist.</th><th className="pr-3 text-right">Act.</th><th className="pr-3">RF</th><th></th></tr>
+              <tr><th className="py-2 pr-3">N.º</th><th className="pr-3">Fecha cartilla</th><th className="pr-3">Creado</th><th className="pr-3">Turno</th><th className="pr-3">Gerencia</th><th className="pr-3">EECC / contrato</th><th className="pr-3">Área</th><th className="pr-3">Supervisor</th><th className="pr-3 text-right">Asist.</th><th className="pr-3 text-right">Act.</th><th className="pr-3">RF</th><th></th></tr>
             </thead>
             <tbody>
-              {lista.length === 0 && <tr><td colSpan={11} className="py-6 text-center text-grafito-medio">No hay RIT para los filtros seleccionados.</td></tr>}
+              {lista.length === 0 && <tr><td colSpan={12} className="py-6 text-center text-grafito-medio">No hay RIT para los filtros seleccionados.</td></tr>}
               {lista.map((r) => (
                 <tr key={r.id} className="border-b border-grafito-linea align-top">
                   <td className="py-2 pr-3 font-semibold">{r.id}</td>
-                  <td className="pr-3 tabular-nums">{r.fecha}<span className="block text-xs text-grafito-medio">{horaCL(r.creadoEn)}</span></td>
+                  <td className="whitespace-nowrap pr-3 tabular-nums">{r.fecha}</td>
+                  {/* Fecha declarada y fecha de envío van separadas: cuando no coinciden, la cartilla se llenó otro día. */}
+                  <td className="whitespace-nowrap pr-3 tabular-nums">
+                    <span className={fechaISOCL(r.creadoEn) !== r.fecha ? "font-semibold text-naranjo-oscuro" : ""} title={fechaISOCL(r.creadoEn) !== r.fecha ? "Enviada en una fecha distinta a la declarada en la cartilla" : undefined}>{fechaISOCL(r.creadoEn)}</span>
+                    <span className="block text-xs text-grafito-medio">{horaCL(r.creadoEn)}</span>
+                  </td>
                   <td className="pr-3 font-semibold">{r.turno}</td>
                   <td className="pr-3">{r.gerencia}</td>
                   <td className="pr-3">{r.eecc || "CODELCO"}{r.nContrato && <span className="block text-xs text-grafito-medio">{r.nContrato}</span>}</td>
