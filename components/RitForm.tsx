@@ -7,6 +7,7 @@ import { CartillaPreview } from "./CartillaPreview";
 import { CartillaPanel } from "./CartillaPanel";
 import { CartillaFoco, type Foco } from "./CartillaFoco";
 import { Selector } from "./Selector";
+import { gerenciaConocida, normalizaGerencia } from "@/lib/gerencias";
 import { CATALOGO_VACIO, CODELCO, esCodelco, resumirServicio, subcontrato, type Catalogo, type ItemCatalogo } from "@/lib/catalogo-tipos";
 import { agregarPendiente } from "@/lib/pendientes";
 import {
@@ -244,6 +245,20 @@ export default function RitForm({ catalogo = CATALOGO_VACIO }: { catalogo?: Cata
     return soloEmpresa.length ? soloEmpresa : c;
   };
   const listaGerencias = useMemo(() => unicos(catalogo.gerencias.map((g) => g.valor)), [catalogo]);
+  /**
+   * Aviso de tipeo en la gerencia: el campo es libre, y una letra de más abre una gerencia nueva
+   * en el panel. Si lo escrito no es ninguna de las mapeadas ni de las del catálogo, se avisa;
+   * si es una sigla o le falta el prefijo, se muestra cómo va a quedar guardada.
+   */
+  const avisoGerencia = useMemo(() => {
+    const v = rit.gerencia.trim();
+    if (!v) return null;
+    const canon = normalizaGerencia(v);
+    const mapeada = gerenciaConocida(v) || listaGerencias.some((g) => normalizaGerencia(g).toLowerCase() === canon.toLowerCase());
+    if (!mapeada) return { ok: false, texto: `No reconocemos «${v}». Revise la escritura o elija una gerencia de la lista.` };
+    if (canon.toLowerCase() !== v.toLowerCase()) return { ok: true, texto: `Se guardará como «${canon}».` };
+    return null;
+  }, [rit.gerencia, listaGerencias]);
   const listaSup = useMemo(() => {
     const d = catalogo.superintendencias.filter((s) => !rit.gerencia || igual(s.gerencia, rit.gerencia));
     return unicos((d.length ? d : catalogo.superintendencias).map((s) => s.valor));
@@ -483,7 +498,15 @@ export default function RitForm({ catalogo = CATALOGO_VACIO }: { catalogo?: Cata
             </div>
           </div>
           <Campo label="Centro de trabajo" foco={f('[data-k="centroTrabajo"]', "Centro de trabajo")}><input className="input" value={rit.centroTrabajo} onChange={(e) => set("centroTrabajo", e.target.value)} /></Campo>
-          <Campo label="Gerencia *" foco={f('[data-k="gerencia"]', "Gerencia")}><Selector valor={rit.gerencia} onChange={(v) => set("gerencia", v)} opciones={listaGerencias.map((v) => ({ valor: v }))} placeholder="Elija o escriba" /></Campo>
+          <Campo label="Gerencia *" foco={f('[data-k="gerencia"]', "Gerencia")}>
+            {/* El aviso va sobre el campo: la lista desplegable tapa lo que queda debajo. */}
+            {avisoGerencia && (
+              <span className={`mb-1 block text-xs font-semibold ${avisoGerencia.ok ? "text-grafito-medio" : "text-naranjo-oscuro"}`}>
+                {avisoGerencia.ok ? "" : "⚠ "}{avisoGerencia.texto}
+              </span>
+            )}
+            <Selector valor={rit.gerencia} onChange={(v) => set("gerencia", v)} opciones={listaGerencias.map((v) => ({ valor: v }))} placeholder="Elija o escriba" />
+          </Campo>
           <Campo label="Superintendencia / Dirección" foco={f('[data-k="superintendencia"]', "Superintendencia / Dirección")}><Selector valor={rit.superintendencia} onChange={(v) => set("superintendencia", v)} opciones={listaSup.map((v) => ({ valor: v }))} placeholder="Elija o escriba" /></Campo>
           <Campo label="Área / Frente de trabajo *" className="sm:col-span-2" foco={f('[data-k="area"]', "Área / Frente de trabajo")}><input className="input" maxLength={160} value={rit.area} onChange={(e) => set("area", e.target.value)} /></Campo>
           <Campo label="Supervisor a cargo *" foco={f('[data-k="supervisor"]', "Supervisor a cargo")}><input className="input" maxLength={120} value={rit.supervisor} onChange={(e) => set("supervisor", e.target.value)} autoComplete="name" /></Campo>
