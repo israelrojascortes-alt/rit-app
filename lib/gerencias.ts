@@ -67,6 +67,18 @@ for (const g of [...GERENCIAS_DRT, ...GERENCIAS_OTRAS]) {
 for (const [k, g] of Object.entries(EQUIVALENCIAS)) PORCLAVE.set(k, g);
 
 /**
+ * ¿El nombre corresponde a una gerencia que la plataforma tiene mapeada?
+ * Sirve para avisar en la cartilla cuando alguien escribe una gerencia que no reconocemos,
+ * que es casi siempre un error de tipeo.
+ */
+export function gerenciaConocida(valor: string | null | undefined): boolean {
+  const limpio = (valor ?? "").replace(/\s+/g, " ").trim();
+  if (!limpio) return false;
+  const k = clave(limpio);
+  return !!SIGLAS[k.replace(/\s/g, "")] || PORCLAVE.has(k);
+}
+
+/**
  * Devuelve el nombre canónico de la gerencia.
  * Si no reconoce el nombre lo deja como está, solo con los espacios ordenados y,
  * si no empieza con «Gerencia», se lo antepone.
