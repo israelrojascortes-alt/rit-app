@@ -9,6 +9,8 @@ import { RF_BY_CODE, RF_NA, RF_NA_NOMBRE } from "@/lib/rf";
 import { GraficoDiario, GraficoSemana } from "@/components/GraficoDiario";
 import { GraficoTurno, GraficoPreparacion, GraficoOrigen } from "@/components/GraficoTurno";
 import { ListaBarras, type FilaBarra } from "@/components/ListaBarras";
+import { SinRit } from "@/components/SinRit";
+import { empresasSinRit } from "@/lib/sin-rit";
 import { limpiarDemoAntigua } from "@/lib/demo";
 import { panelDemoActivo } from "@/lib/ajustes";
 import { SoloAdmin } from "@/components/SoloAdmin";
@@ -34,11 +36,12 @@ export default async function Panel({ searchParams }: { searchParams: Record<str
   const todoElPeriodo = searchParams.periodo === "todo";
   if (!f.desde && !f.hasta && !todoElPeriodo) { f.desde = dia(-29); f.hasta = dia(0); }
   const pagina = Math.max(1, Number(searchParams.pagina) || 1);
-  const [st, lista, op, hoy] = await Promise.all([
+  const [st, lista, op, hoy, sinRit] = await Promise.all([
     estadisticas(f),
     listarRits(f, POR_PAGINA, (pagina - 1) * POR_PAGINA),
     opcionesFiltro(esVistaDemo),
     estadisticas({ ...f, desde: dia(0), hasta: dia(0) }),
+    empresasSinRit(f).catch(() => []),
   ]);
   // estadisticas() cuenta todas las RIT del filtro, sin el tope de la tabla.
   const total = st.rits;
@@ -67,8 +70,8 @@ export default async function Panel({ searchParams }: { searchParams: Record<str
   });
   const filaContrato = (c: { contrato: string; servicio: string; empresa: string; n: number; personas: number; gerencia: string; nGer: number }): FilaBarra => ({
     clave: `${c.empresa}·${c.contrato}`,
-    titulo: c.servicio ? `${c.contrato} · ${c.servicio}` : c.contrato,
-    sub: [c.empresa, conGerencia(c.gerencia, c.nGer)].filter(Boolean).join(" · "),
+    titulo: `${c.contrato} · ${c.empresa}`,
+    sub: conGerencia(c.gerencia, c.nGer),
     n: c.n,
     personas: c.personas,
     href: `/panel?${qs({ ...f, eecc: c.empresa, q: c.contrato.startsWith("Sin ") ? undefined : c.contrato })}`,
@@ -233,6 +236,12 @@ export default async function Panel({ searchParams }: { searchParams: Record<str
           {st.porContrato.length > 0 && <p className="text-xs text-grafito-medio">Toque una barra para ver las RIT de ese contrato</p>}
         </div>
         <ListaBarras filas={st.porContrato.map(filaContrato)} tope={TOP_EECC} rotuloResto="contratos" />
+      </section>
+
+      <section className="card mb-5">
+        <h2 className="section-title mb-1">Empresas sin RIT</h2>
+        <p className="mb-3 text-xs text-grafito-medio">Empresas con contrato vigente en el catálogo que no registran RIT en el período filtrado</p>
+        <SinRit datos={sinRit} />
       </section>
 
       <section className="card">
