@@ -10,6 +10,7 @@ import { GraficoDiario, GraficoSemana } from "@/components/GraficoDiario";
 import { GraficoTurno, GraficoPreparacion, GraficoOrigen } from "@/components/GraficoTurno";
 import { ListaBarras, type FilaBarra } from "@/components/ListaBarras";
 import { SinRit } from "@/components/SinRit";
+import { normalizaGerencia, siglaGerencia } from "@/lib/gerencias";
 import { empresasSinRit } from "@/lib/sin-rit";
 import { limpiarDemoAntigua } from "@/lib/demo";
 import { panelDemoActivo } from "@/lib/ajustes";
@@ -68,13 +69,16 @@ export default async function Panel({ searchParams }: { searchParams: Record<str
     activa: f.eecc === e.eecc,
     color: e.eecc === "CODELCO" ? "#333333" : "#E4450D",
   });
-  const filaContrato = (c: { contrato: string; servicio: string; empresa: string; n: number; personas: number; gerencia: string; nGer: number }): FilaBarra => ({
-    clave: `${c.empresa}·${c.contrato}`,
-    titulo: `${c.contrato} · ${c.empresa}`,
-    sub: conGerencia(c.gerencia, c.nGer),
+  const filaContrato = (c: { contrato: string; servicio: string; empresa: string; propia: string; n: number; personas: number; gerencia: string; nGer: number }): FilaBarra => ({
+    clave: `${c.empresa}·${c.contrato}·${c.propia}`,
+    // El personal propio no tiene contrato: se identifica con la sigla de su gerencia.
+    titulo: c.propia ? `CODELCO - ${siglaGerencia(c.propia)}` : `${c.contrato} · ${c.empresa}`,
+    sub: c.propia ? normalizaGerencia(c.propia) : conGerencia(c.gerencia, c.nGer),
     n: c.n,
     personas: c.personas,
-    href: `/panel?${qs({ ...f, eecc: c.empresa, q: c.contrato.startsWith("Sin ") ? undefined : c.contrato })}`,
+    href: c.propia
+      ? `/panel?${qs({ ...f, eecc: c.empresa, gerencia: c.propia })}`
+      : `/panel?${qs({ ...f, eecc: c.empresa, q: c.contrato.startsWith("Sin ") ? undefined : c.contrato })}`,
     color: c.empresa === "CODELCO" ? "#333333" : "#E4450D",
   });
   const pctNo = st.actividades ? Math.round((st.noPreparadas / st.actividades) * 100) : 0;
