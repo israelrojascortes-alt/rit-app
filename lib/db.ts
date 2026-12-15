@@ -2,6 +2,7 @@ import "server-only";
 import fs from "node:fs";
 import path from "node:path";
 import { SCHEMA_SQL } from "./schema";
+import { normalizaGerencia } from "./gerencias";
 
 /**
  * Acceso a datos con SQL parametrizado ($1, $2, …).
@@ -58,7 +59,26 @@ async function createDb(): Promise<Db> {
   };
 }
 
+/**
+ * Deja los nombres de gerencia en su forma canónica.
+ * El campo se escribe libre en terreno, así que llegan siglas (GAD, GRMD) y nombres sin
+ * la palabra «Gerencia». Si no se unifican, cada variante abre su propia fila en el panel
+ * y el filtro por gerencia deja fuera a las RIT escritas de otra manera.
+ * Es idempotente: solo actualiza las filas cuyo nombre cambia.
+ */
+async function normalizarGerencias(d: Db) {
+  try {
+    const filas = await d.query<{ gerencia: string }>(`SELECT DISTINCT gerencia FROM rit`);
+    for (const { gerencia } of filas) {
+      const canon = normalizaGerencia(gerencia);
+      if (canon && canon !== gerencia) await d.query(`UPDATE rit SET gerencia = $1 WHERE gerencia = $2`, [canon, gerencia]);
+    }
+  } catch {
+    // La normalización no debe impedir que la aplicación arranque.
+  }
+}
+
 export function db(): Promise<Db> {
-  if (!g.__ritDb) g.__ritDb = createDb();
+  if (!g.__ritDb) g.__ritDb = createDb().then(async (d) => { await normalizarGerencias(d); return d; });
   return g.__ritDb;
 }

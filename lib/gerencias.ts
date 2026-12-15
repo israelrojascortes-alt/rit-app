@@ -1,0 +1,72 @@
+/**
+ * Normalización del nombre de la gerencia.
+ *
+ * En terreno el campo se escribe libre y llega de tres formas: la sigla (GAD, GRMD),
+ * el nombre sin la palabra «Gerencia» (Mantenimiento Mina) y variantes de mayúsculas
+ * o acentos. Cada variante abría su propia fila en los conteos del panel.
+ */
+
+/** Las diez gerencias de la División Radomiro Tomic, tal como deben quedar escritas. */
+export const GERENCIAS_DRT = [
+  "Gerencia General",
+  "Gerencia de Administración",
+  "Gerencia de Mina",
+  "Gerencia de Planta",
+  "Gerencia de Proyectos",
+  "Gerencia de Recursos Mineros y Desarrollo",
+  "Gerencia de Seguridad y Salud Ocupacional",
+  "Gerencia de Servicios y Suministros",
+  "Gerencia Mantenimiento Mina",
+  "Gerencia Mantenimiento Planta",
+] as const;
+
+/** Siglas de uso corriente en la división. */
+const SIGLAS: Record<string, string> = {
+  GG: "Gerencia General",
+  GAD: "Gerencia de Administración",
+  GMIN: "Gerencia de Mina",
+  GMI: "Gerencia de Mina",
+  GPLA: "Gerencia de Planta",
+  GPL: "Gerencia de Planta",
+  GPRO: "Gerencia de Proyectos",
+  GPY: "Gerencia de Proyectos",
+  GRMD: "Gerencia de Recursos Mineros y Desarrollo",
+  GSSO: "Gerencia de Seguridad y Salud Ocupacional",
+  GSS: "Gerencia de Servicios y Suministros",
+  GMM: "Gerencia Mantenimiento Mina",
+  GMP: "Gerencia Mantenimiento Planta",
+};
+
+const clave = (s: string) =>
+  s
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toUpperCase()
+    .replace(/[.,]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+/** Nombre sin el prefijo «Gerencia (de)», para reconocer «Mantenimiento Mina» o «Planta». */
+const sinPrefijo = (k: string) => k.replace(/^GERENCIA\s+(DE\s+)?/, "");
+
+const PORCLAVE = new Map<string, string>();
+for (const g of GERENCIAS_DRT) {
+  PORCLAVE.set(clave(g), g);
+  PORCLAVE.set(sinPrefijo(clave(g)), g);
+}
+
+/**
+ * Devuelve el nombre canónico de la gerencia.
+ * Si no reconoce el nombre lo deja como está, solo con los espacios ordenados y,
+ * si no empieza con «Gerencia», se lo antepone.
+ */
+export function normalizaGerencia(valor: string | null | undefined): string {
+  const limpio = (valor ?? "").replace(/\s+/g, " ").trim();
+  if (!limpio) return "";
+  const k = clave(limpio);
+  const porSigla = SIGLAS[k.replace(/\s/g, "")];
+  if (porSigla) return porSigla;
+  const conocida = PORCLAVE.get(k);
+  if (conocida) return conocida;
+  return /^GERENCIA\b/.test(k) ? limpio : `Gerencia ${limpio}`;
+}

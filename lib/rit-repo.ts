@@ -1,4 +1,5 @@
 import "server-only";
+import { normalizaGerencia } from "./gerencias";
 import { db } from "./db";
 import { normalizaPrep } from "./validacion";
 import type { RitInput, ItemKey, RespuestaPrep, Turno } from "./validacion";
@@ -52,7 +53,7 @@ export async function insertarRit(q: Q, r: RitInput, demo: boolean): Promise<num
     const [{ id: idRaw }] = await q(
       `INSERT INTO rit (fecha, turno, centro_trabajo, gerencia, superintendencia, area, supervisor, n_asistentes, eecc, n_contrato, nombre_contrato, rfs, demo)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id`,
-      [r.fecha, r.turno, r.centroTrabajo, r.gerencia, r.superintendencia, r.area, r.supervisor, r.nAsistentes, r.eecc, r.nContrato, r.nombreContrato, r.rfs, demo],
+      [r.fecha, r.turno, r.centroTrabajo, normalizaGerencia(r.gerencia), r.superintendencia, r.area, r.supervisor, r.nAsistentes, r.eecc, r.nContrato, r.nombreContrato, r.rfs, demo],
     );
     const id = Number(idRaw);
     let orden = 0;
