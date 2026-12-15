@@ -51,6 +51,19 @@ export default async function Panel({ searchParams }: { searchParams: Record<str
   const sinRf = st.rf.find((r) => r.rf === RF_NA)?.n ?? 0;
   const maxRf = Math.max(1, ...rfDeclarados.map((r) => r.n));
   const maxEecc = Math.max(1, ...st.porEecc.map((e) => e.n));
+  const filaEecc = (e: { eecc: string; n: number }) => (
+    <li key={e.eecc}>
+      <Link
+        href={`/panel?${qs({ ...f, eecc: e.eecc })}`}
+        className="grid grid-cols-[minmax(0,180px)_1fr_36px] items-center gap-2 rounded text-sm hover:bg-grafito-claro sm:grid-cols-[minmax(0,320px)_1fr_40px]"
+        title={e.eecc}
+      >
+        <span className={`truncate ${f.eecc === e.eecc ? "font-bold text-naranjo-oscuro" : ""}`}>{e.eecc}</span>
+        <span className="h-4 rounded-sm bg-naranjo" style={{ width: `${(e.n / maxEecc) * 100}%` }} />
+        <span className="text-right font-semibold tabular-nums">{e.n}</span>
+      </Link>
+    </li>
+  );
   const pctNo = st.actividades ? Math.round((st.noPreparadas / st.actividades) * 100) : 0;
 
   const kpis = [
@@ -178,21 +191,21 @@ export default async function Panel({ searchParams }: { searchParams: Record<str
           {st.porEecc.length > 0 && <p className="text-xs text-grafito-medio">Toque una barra para filtrar el panel por esa empresa</p>}
         </div>
         {st.porEecc.length === 0 ? <p className="text-sm text-grafito-medio">Sin datos en el período.</p> : (
-          <ul className="space-y-1.5">
-            {st.porEecc.slice(0, TOP_EECC).map((e) => (
-              <li key={e.eecc}>
-                <Link
-                  href={`/panel?${qs({ ...f, eecc: e.eecc })}`}
-                  className="grid grid-cols-[minmax(0,180px)_1fr_36px] items-center gap-2 rounded text-sm hover:bg-grafito-claro sm:grid-cols-[minmax(0,320px)_1fr_40px]"
-                  title={e.eecc}
-                >
-                  <span className={`truncate ${f.eecc === e.eecc ? "font-bold text-naranjo-oscuro" : ""}`}>{e.eecc}</span>
-                  <span className="h-4 rounded-sm bg-naranjo" style={{ width: `${(e.n / maxEecc) * 100}%` }} />
-                  <span className="text-right font-semibold tabular-nums">{e.n}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <>
+            <ul className="space-y-1.5">{st.porEecc.slice(0, TOP_EECC).map(filaEecc)}</ul>
+            {st.porEecc.length > TOP_EECC && (
+              /* <details> evita JavaScript de cliente: el resto queda en un bloque con desplazamiento propio. */
+              <details className="group mt-3">
+                <summary className="cursor-pointer list-none text-sm font-semibold text-naranjo-oscuro hover:underline">
+                  <span className="group-open:hidden">Ver las {st.porEecc.length - TOP_EECC} EECC restantes ▾</span>
+                  <span className="hidden group-open:inline">Ocultar las demás ▴</span>
+                </summary>
+                <ul className="mt-2 max-h-72 space-y-1.5 overflow-y-auto rounded-lg bg-grafito-claro/60 p-2.5">
+                  {st.porEecc.slice(TOP_EECC).map(filaEecc)}
+                </ul>
+              </details>
+            )}
+          </>
         )}
       </section>
 
