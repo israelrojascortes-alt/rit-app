@@ -261,8 +261,11 @@ export async function estadisticas(f: Filtros) {
     w.params,
   );
   // ISODOW: 1 = lunes … 7 = domingo, para mantener el orden de la semana.
-  const porDiaSemana = await d.query<{ dow: number; n: number }>(
-    `SELECT EXTRACT(ISODOW FROM r.fecha)::int AS dow, COUNT(*)::int AS n FROM rit r ${w.sql} GROUP BY 1 ORDER BY 1`,
+  // Se cuentan también los días con datos de cada tipo: sin eso, un período con dos lunes y un martes
+  // hace parecer que el lunes se reporta más, cuando solo ocurrió más veces.
+  const porDiaSemana = await d.query<{ dow: number; n: number; dias: number }>(
+    `SELECT EXTRACT(ISODOW FROM r.fecha)::int AS dow, COUNT(*)::int AS n, COUNT(DISTINCT r.fecha)::int AS dias
+       FROM rit r ${w.sql} GROUP BY 1 ORDER BY 1`,
     w.params,
   );
   const porEecc = await d.query<{ eecc: string; n: number }>(
@@ -279,7 +282,7 @@ export async function estadisticas(f: Filtros) {
     porGerencia: porGerencia.map((x) => ({ gerencia: x.gerencia, n: Number(x.n) })),
     porEecc: porEecc.map((x) => ({ eecc: x.eecc, n: Number(x.n) })),
     porDia: porDia.map((x) => ({ fecha: x.fecha, n: Number(x.n) })),
-    porDiaSemana: porDiaSemana.map((x) => ({ dow: Number(x.dow), n: Number(x.n) })),
+    porDiaSemana: porDiaSemana.map((x) => ({ dow: Number(x.dow), n: Number(x.n), dias: Number(x.dias) })),
   };
 }
 
