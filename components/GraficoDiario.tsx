@@ -103,30 +103,41 @@ export function GraficoDiario({ datos }: { datos: { fecha: string; n: number }[]
 }
 
 /**
- * RIT acumuladas por día de la semana, de lunes a domingo.
+ * RIT por día de la semana, de lunes a domingo, comparando el promedio de cada día.
  * El orden es fijo: muestra el patrón semanal, no un ranking.
+ * Se compara el promedio y no el total porque un período casi nunca trae la misma
+ * cantidad de lunes que de martes, y el total haría parecer más activo al que se repitió más.
  */
-export function GraficoSemana({ datos }: { datos: { dow: number; n: number }[] }) {
-  const porDow = new Map(datos.map((d) => [d.dow, d.n]));
-  const serie = DIAS_SEMANA.map((etiqueta, i) => ({ etiqueta, n: porDow.get(i + 1) ?? 0 }));
+export function GraficoSemana({ datos }: { datos: { dow: number; n: number; dias: number }[] }) {
+  const porDow = new Map(datos.map((d) => [d.dow, d]));
+  const serie = DIAS_SEMANA.map((etiqueta, i) => {
+    const d = porDow.get(i + 1);
+    const n = d?.n ?? 0;
+    const dias = d?.dias ?? 0;
+    return { etiqueta, n, dias, promedio: dias ? n / dias : 0 };
+  });
   const total = serie.reduce((a, s) => a + s.n, 0);
   if (total === 0) return <p className="text-sm text-grafito-medio">Sin datos en el período.</p>;
-  const max = Math.max(...serie.map((s) => s.n));
+  const max = Math.max(...serie.map((s) => s.promedio));
 
   return (
     <div className="flex h-[196px] items-end gap-1.5 sm:gap-2.5">
       {serie.map((s) => {
-        const esMax = s.n === max;
+        const esMax = s.promedio === max && max > 0;
         const finDeSemana = s.etiqueta === "Sáb" || s.etiqueta === "Dom";
         return (
-          <div key={s.etiqueta} className="flex min-w-0 flex-1 flex-col items-center justify-end gap-1">
-            <span className={`text-xs font-bold ${esMax ? "text-naranjo-oscuro" : "text-grafito"}`}>{s.n.toLocaleString("es-CL")}</span>
+          <div
+            key={s.etiqueta}
+            title={`${s.etiqueta}: ${s.n.toLocaleString("es-CL")} RIT en ${s.dias} ${s.dias === 1 ? "día" : "días"}`}
+            className="flex min-w-0 flex-1 flex-col items-center justify-end gap-1"
+          >
+            <span className={`text-xs font-bold ${esMax ? "text-naranjo-oscuro" : "text-grafito"}`}>{Math.round(s.promedio).toLocaleString("es-CL")}</span>
             <div
               className={`w-full rounded-t ${esMax ? "bg-naranjo" : finDeSemana ? "bg-grafito-linea" : "bg-naranjo/45"}`}
-              style={{ height: `${Math.max(3, (s.n / max) * 120)}px` }}
+              style={{ height: `${Math.max(3, (s.promedio / max) * 118)}px` }}
             />
             <span className={`text-xs ${esMax ? "font-bold text-grafito" : "text-grafito-medio"}`}>{s.etiqueta}</span>
-            <span className="text-[10px] text-grafito-medio">{total ? Math.round((s.n / total) * 100) : 0}%</span>
+            <span className="text-[10px] text-grafito-medio">{s.dias} {s.dias === 1 ? "día" : "días"}</span>
           </div>
         );
       })}
