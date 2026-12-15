@@ -80,14 +80,16 @@ export function GraficoPreparacion({ datos, actividades }: { datos: ItemPreparac
     <div>
       <ul className="space-y-2.5">
         {datos.map((d) => {
-          const pct = Math.round((d.no / actividades) * 100);
+          // Con miles de actividades el redondeo deja en «0%» cifras que no son cero: se marcan como «<1%».
+          const crudo = (d.no / actividades) * 100;
+          const pct = crudo > 0 && crudo < 0.5 ? "<1%" : `${Math.round(crudo)}%`;
           return (
             <li key={d.item} className="grid grid-cols-[minmax(0,130px)_1fr_86px] items-center gap-2 text-sm sm:grid-cols-[minmax(0,160px)_1fr_96px]">
               <span className="truncate font-semibold" title={d.item}>{d.item}</span>
               <span className="h-5 rounded-sm" style={{ width: `${Math.max(d.no === 0 ? 0 : 2, (d.no / max) * 100)}%`, background: d.no === max && d.no > 0 ? NARANJO_OSCURO : NARANJO }} />
               <span className="text-right tabular-nums">
                 <b>{num(d.no)}</b>
-                <span className="ml-1 text-xs text-grafito-medio">{pct}%</span>
+                <span className="ml-1 text-xs text-grafito-medio">{pct}</span>
               </span>
             </li>
           );
