@@ -11,6 +11,8 @@ import { GraficoTurno, GraficoPreparacion, GraficoOrigen } from "@/components/Gr
 import { ListaBarras, type FilaBarra } from "@/components/ListaBarras";
 import { SinRit } from "@/components/SinRit";
 import { normalizaGerencia, siglaGerencia } from "@/lib/gerencias";
+import { GraficoHora } from "@/components/GraficoHora";
+import { diaCL, horaCL } from "@/lib/fechas";
 import { empresasSinRit } from "@/lib/sin-rit";
 import { limpiarDemoAntigua } from "@/lib/demo";
 import { panelDemoActivo } from "@/lib/ajustes";
@@ -21,10 +23,8 @@ export const metadata = { title: "Panel GSSO" };
 
 const TOP_EECC = 15;
 
-const dia = (offset = 0) => {
-  const d = new Date(Date.now() - new Date().getTimezoneOffset() * 60000 + offset * 86400000);
-  return d.toISOString().slice(0, 10);
-};
+// El «hoy» del panel es el día en Chile, no el del servidor (que corre en UTC).
+const dia = (offset = 0) => diaCL(offset);
 
 export default async function Panel({ searchParams }: { searchParams: Record<string, string | undefined> }) {
   await limpiarDemoAntigua().catch(() => {});
@@ -180,6 +180,12 @@ export default async function Panel({ searchParams }: { searchParams: Record<str
       </div>
 
 
+      <section className="card mb-5">
+        <h2 className="section-title mb-1">RIT por hora de envío</h2>
+        <p className="mb-3 text-xs text-grafito-medio">Hora de Chile en que se envió cada RIT, de 00 a 23</p>
+        <GraficoHora datos={st.porHora} />
+      </section>
+
       <div className="mb-5 grid gap-5 lg:grid-cols-[1.3fr_1fr]">
         <section className="card">
           <h2 className="section-title mb-1">RF más declarados en el período</h2>
@@ -261,14 +267,14 @@ export default async function Panel({ searchParams }: { searchParams: Record<str
         <div className="overflow-x-auto">
           <table className="w-full min-w-[860px] text-left text-sm">
             <thead className="border-b-2 border-grafito text-xs text-grafito-medio">
-              <tr><th className="py-2 pr-3">N.º</th><th className="pr-3">Fecha</th><th className="pr-3">Turno</th><th className="pr-3">Gerencia</th><th className="pr-3">EECC / contrato</th><th className="pr-3">Área</th><th className="pr-3">Supervisor</th><th className="pr-3 text-right">Asist.</th><th className="pr-3 text-right">Act.</th><th className="pr-3">RF</th><th></th></tr>
+              <tr><th className="py-2 pr-3">N.º</th><th className="pr-3">Fecha / envío</th><th className="pr-3">Turno</th><th className="pr-3">Gerencia</th><th className="pr-3">EECC / contrato</th><th className="pr-3">Área</th><th className="pr-3">Supervisor</th><th className="pr-3 text-right">Asist.</th><th className="pr-3 text-right">Act.</th><th className="pr-3">RF</th><th></th></tr>
             </thead>
             <tbody>
               {lista.length === 0 && <tr><td colSpan={11} className="py-6 text-center text-grafito-medio">No hay RIT para los filtros seleccionados.</td></tr>}
               {lista.map((r) => (
                 <tr key={r.id} className="border-b border-grafito-linea align-top">
                   <td className="py-2 pr-3 font-semibold">{r.id}</td>
-                  <td className="pr-3 tabular-nums">{r.fecha}</td>
+                  <td className="pr-3 tabular-nums">{r.fecha}<span className="block text-xs text-grafito-medio">{horaCL(r.creadoEn)}</span></td>
                   <td className="pr-3 font-semibold">{r.turno}</td>
                   <td className="pr-3">{r.gerencia}</td>
                   <td className="pr-3">{r.eecc || "CODELCO"}{r.nContrato && <span className="block text-xs text-grafito-medio">{r.nContrato}</span>}</td>
