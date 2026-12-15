@@ -7,7 +7,8 @@ import { estadisticas, listarRits, opcionesFiltro, POR_PAGINA } from "@/lib/rit-
 import { filtrosDe, qs } from "@/lib/filtros";
 import { RF_BY_CODE, RF_NA, RF_NA_NOMBRE } from "@/lib/rf";
 import { GraficoDiario, GraficoSemana } from "@/components/GraficoDiario";
-import { GraficoTurno, GraficoPreparacion } from "@/components/GraficoTurno";
+import { GraficoTurno, GraficoPreparacion, GraficoOrigen } from "@/components/GraficoTurno";
+import { ListaBarras, type FilaBarra } from "@/components/ListaBarras";
 import { limpiarDemoAntigua } from "@/lib/demo";
 import { panelDemoActivo } from "@/lib/ajustes";
 import { SoloAdmin } from "@/components/SoloAdmin";
@@ -51,20 +52,28 @@ export default async function Panel({ searchParams }: { searchParams: Record<str
   const rfDeclarados = st.rf.filter((r) => r.rf !== RF_NA);
   const sinRf = st.rf.find((r) => r.rf === RF_NA)?.n ?? 0;
   const maxRf = Math.max(1, ...rfDeclarados.map((r) => r.n));
-  const maxEecc = Math.max(1, ...st.porEecc.map((e) => e.n));
-  const filaEecc = (e: { eecc: string; n: number }) => (
-    <li key={e.eecc}>
-      <Link
-        href={`/panel?${qs({ ...f, eecc: e.eecc })}`}
-        className="grid grid-cols-[minmax(0,180px)_1fr_36px] items-center gap-2 rounded text-sm hover:bg-grafito-claro sm:grid-cols-[minmax(0,320px)_1fr_40px]"
-        title={e.eecc}
-      >
-        <span className={`truncate ${f.eecc === e.eecc ? "font-bold text-naranjo-oscuro" : ""}`}>{e.eecc}</span>
-        <span className="h-4 rounded-sm bg-naranjo" style={{ width: `${(e.n / maxEecc) * 100}%` }} />
-        <span className="text-right font-semibold tabular-nums">{e.n}</span>
-      </Link>
-    </li>
-  );
+  // La gerencia va bajo el nombre: deja claro a quién pertenece el contrato o quién contrata a la empresa.
+  const conGerencia = (gerencia: string, nGer: number) =>
+    !gerencia ? "" : nGer > 1 ? `${gerencia} +${nGer - 1} gerencia${nGer > 2 ? "s" : ""}` : gerencia;
+  const filaEmpresa = (e: { eecc: string; n: number; personas: number; gerencia: string; nGer: number }): FilaBarra => ({
+    clave: e.eecc,
+    titulo: e.eecc,
+    sub: conGerencia(e.gerencia, e.nGer),
+    n: e.n,
+    personas: e.personas,
+    href: `/panel?${qs({ ...f, eecc: e.eecc })}`,
+    activa: f.eecc === e.eecc,
+    color: e.eecc === "CODELCO" ? "#333333" : "#E4450D",
+  });
+  const filaContrato = (c: { contrato: string; servicio: string; empresa: string; n: number; personas: number; gerencia: string; nGer: number }): FilaBarra => ({
+    clave: `${c.empresa}·${c.contrato}`,
+    titulo: c.servicio ? `${c.contrato} · ${c.servicio}` : c.contrato,
+    sub: [c.empresa, conGerencia(c.gerencia, c.nGer)].filter(Boolean).join(" · "),
+    n: c.n,
+    personas: c.personas,
+    href: `/panel?${qs({ ...f, eecc: c.empresa, q: c.contrato.startsWith("Sin ") ? undefined : c.contrato })}`,
+    color: c.empresa === "CODELCO" ? "#333333" : "#E4450D",
+  });
   const pctNo = st.actividades ? Math.round((st.noPreparadas / st.actividades) * 100) : 0;
 
   const kpis = [
@@ -145,11 +154,16 @@ export default async function Panel({ searchParams }: { searchParams: Record<str
         </section>
       </div>
 
-      <div className="mb-5 grid gap-5 lg:grid-cols-[1fr_1.4fr]">
+      <div className="mb-5 grid gap-5 lg:grid-cols-2 xl:grid-cols-3">
         <section className="card">
           <h2 className="section-title mb-1">RIT por turno</h2>
           <p className="mb-3 text-xs text-grafito-medio">Reparto entre el turno A y el turno B en el período</p>
           <GraficoTurno datos={st.porTurno} />
+        </section>
+        <section className="card">
+          <h2 className="section-title mb-1">Personas: Codelco y EECC</h2>
+          <p className="mb-3 text-xs text-grafito-medio">Personas que participaron en las RIT, según quién las convoca</p>
+          <GraficoOrigen datos={st.porOrigen} />
         </section>
         <section className="card">
           <h2 className="section-title mb-1">Actividades no preparadas</h2>
@@ -157,6 +171,7 @@ export default async function Panel({ searchParams }: { searchParams: Record<str
           <GraficoPreparacion datos={st.preparacion} actividades={st.actividades} />
         </section>
       </div>
+
 
       <div className="mb-5 grid gap-5 lg:grid-cols-[1.3fr_1fr]">
         <section className="card">
@@ -199,28 +214,25 @@ export default async function Panel({ searchParams }: { searchParams: Record<str
       <section className="card mb-5">
         <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
           <div>
-            <h2 className="section-title mb-1">RIT por empresa colaboradora (EECC)</h2>
-            <p className="text-xs text-grafito-medio">N.º de RIT enviadas en el período{st.porEecc.length > TOP_EECC ? ` · se muestran las ${TOP_EECC} con más RIT de ${st.porEecc.length}` : ""}</p>
+            <h2 className="section-title mb-1">RIT por empresa</h2>
+            <p className="text-xs text-grafito-medio">Codelco y las empresas colaboradoras (EECC){st.porEecc.length > TOP_EECC ? ` · se muestran las ${TOP_EECC} con más RIT de ${st.porEecc.length}` : ""}</p>
           </div>
           {st.porEecc.length > 0 && <p className="text-xs text-grafito-medio">Toque una barra para filtrar el panel por esa empresa</p>}
         </div>
-        {st.porEecc.length === 0 ? <p className="text-sm text-grafito-medio">Sin datos en el período.</p> : (
-          <>
-            <ul className="space-y-1.5">{st.porEecc.slice(0, TOP_EECC).map(filaEecc)}</ul>
-            {st.porEecc.length > TOP_EECC && (
-              /* <details> evita JavaScript de cliente: el resto queda en un bloque con desplazamiento propio. */
-              <details className="group mt-3">
-                <summary className="cursor-pointer list-none text-sm font-semibold text-naranjo-oscuro hover:underline">
-                  <span className="group-open:hidden">Ver las {st.porEecc.length - TOP_EECC} EECC restantes ▾</span>
-                  <span className="hidden group-open:inline">Ocultar las demás ▴</span>
-                </summary>
-                <ul className="mt-2 max-h-72 space-y-1.5 overflow-y-auto rounded-lg bg-grafito-claro/60 p-2.5">
-                  {st.porEecc.slice(TOP_EECC).map(filaEecc)}
-                </ul>
-              </details>
-            )}
-          </>
-        )}
+        <ListaBarras filas={st.porEecc.map(filaEmpresa)} tope={TOP_EECC} rotuloResto="empresas" fem />
+      </section>
+
+      <section className="card mb-5">
+        <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+          <div>
+            <h2 className="section-title mb-1">RIT por contrato</h2>
+            <p className="text-xs text-grafito-medio">
+              N.º de contrato, con su empresa y la gerencia que lo administra{st.porContrato.length > TOP_EECC ? ` · se muestran los ${TOP_EECC} con más RIT de ${st.porContrato.length}` : ""}
+            </p>
+          </div>
+          {st.porContrato.length > 0 && <p className="text-xs text-grafito-medio">Toque una barra para ver las RIT de ese contrato</p>}
+        </div>
+        <ListaBarras filas={st.porContrato.map(filaContrato)} tope={TOP_EECC} rotuloResto="contratos" />
       </section>
 
       <section className="card">
