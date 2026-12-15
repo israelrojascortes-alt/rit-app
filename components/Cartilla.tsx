@@ -3,6 +3,7 @@ import type { CSSProperties } from "react";
 import { AjusteCartilla } from "./AjusteCartilla";
 import { RF, RF_NA, RF_NA_NOMBRE, etiquetaRf } from "@/lib/rf";
 import { ETIQUETA_PREP, ITEMS_PREPARACION, MAX_ACTIVIDADES_POR_TURNO, RESPUESTAS_PREP, type ItemKey, type RespuestaPrep } from "@/lib/validacion";
+import { fechaHoraCL } from "@/lib/fechas";
 
 /** Datos mínimos para dibujar la cartilla: sirve tanto para una RIT guardada como para el borrador en edición. */
 export type CartillaData = {
@@ -83,7 +84,7 @@ export function Cartilla({ rit, borrador = false }: { rit: CartillaData; borrado
         <div className="text-right">
           <p className="text-[3.4mm] font-bold">Gerencia de Seguridad y Salud Ocupacional</p>
           <p className="text-grafito-medio">
-            {rit.id ? `RIT N.º ${rit.id}${rit.creadoEn ? ` · enviada ${new Date(rit.creadoEn).toLocaleString("es-CL")}` : ""}` : "Vista previa · aún no enviada"}
+            {rit.id ? `RIT N.º ${rit.id}${rit.creadoEn ? ` · enviada ${fechaHoraCL(rit.creadoEn)}` : ""}` : "Vista previa · aún no enviada"}
           </p>
         </div>
       </header>
