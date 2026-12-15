@@ -68,6 +68,59 @@ export function GraficoTurno({ datos }: { datos: { turno: string; n: number; dia
   );
 }
 
+/** Personas (asistentes) y RIT separadas entre Codelco y las empresas colaboradoras. */
+export function GraficoOrigen({ datos }: { datos: { origen: string; rits: number; personas: number }[] }) {
+  const cod = datos.find((d) => d.origen === "CODELCO") ?? { rits: 0, personas: 0 };
+  const ee = datos.find((d) => d.origen === "EECC") ?? { rits: 0, personas: 0 };
+  const total = cod.personas + ee.personas;
+  if (cod.rits + ee.rits === 0) return <p className="text-sm text-grafito-medio">Sin datos en el período.</p>;
+  const pctCod = total > 0 ? Math.round((cod.personas / total) * 100) : 0;
+  const pctEe = total > 0 ? 100 - pctCod : 0;
+
+  const filas: [string, number, number, number, string][] = [
+    ["Codelco", cod.personas, cod.rits, pctCod, GRAFITO],
+    ["EECC", ee.personas, ee.rits, pctEe, NARANJO],
+  ];
+
+  return (
+    <div>
+      <div className="flex h-9 w-full overflow-hidden rounded-lg" role="img" aria-label={`Codelco ${pctCod}% de las personas, EECC ${pctEe}%`}>
+        {cod.personas > 0 && (
+          <div className="flex items-center justify-center text-xs font-bold text-white" style={{ width: `${pctCod}%`, background: GRAFITO }}>
+            {pctCod >= 30 ? `Codelco · ${pctCod}%` : pctCod >= 10 ? `${pctCod}%` : ""}
+          </div>
+        )}
+        {ee.personas > 0 && (
+          <div className="flex items-center justify-center text-xs font-bold text-white" style={{ width: `${pctEe}%`, background: NARANJO }}>
+            {pctEe >= 30 ? `EECC · ${pctEe}%` : pctEe >= 10 ? `${pctEe}%` : ""}
+          </div>
+        )}
+      </div>
+
+      <ul className="mt-4 space-y-3">
+        {filas.map(([rotulo, personas, rits, pct, color]) => (
+          <li key={rotulo} className="flex items-baseline justify-between gap-3">
+            <span className="flex min-w-0 items-baseline gap-2">
+              <span className="inline-block h-3 w-3 shrink-0 rounded-sm" style={{ background: color }} />
+              <span className="truncate text-sm font-semibold">{rotulo}</span>
+            </span>
+            <span className="shrink-0 text-right">
+              <span className="text-2xl font-bold tabular-nums">{num(personas)}</span>
+              <span className="ml-1 text-xs text-grafito-medio">personas · {pct}%</span>
+              <span className="block text-xs text-grafito-medio">
+                {num(rits)} RIT{rits > 0 ? ` · ${num(Math.round(personas / rits))} por RIT` : ""}
+              </span>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-3 border-t border-grafito-linea pt-2 text-xs text-grafito-medio">
+        Personas que participaron en las RIT del período: <b className="text-grafito">{num(total)}</b>. Una persona se cuenta en cada RIT en que participa.
+      </p>
+    </div>
+  );
+}
+
 export type ItemPreparacion = { item: string; no: number; na: number; si: number; sinResp: number };
 
 export function GraficoPreparacion({ datos, actividades }: { datos: ItemPreparacion[]; actividades: number }) {
