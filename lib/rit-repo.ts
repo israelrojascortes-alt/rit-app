@@ -312,6 +312,12 @@ export async function estadisticas(f: Filtros) {
        FROM rit r ${w.sql} GROUP BY 1, 2, 3 ORDER BY n DESC, 1`,
     w.params,
   );
+  // Hora de envío, en hora de Chile: la base guarda UTC.
+  const porHora = await d.query<{ hora: number; n: number }>(
+    `SELECT EXTRACT(HOUR FROM r.creado_en AT TIME ZONE 'America/Santiago')::int AS hora, COUNT(*)::int AS n
+       FROM rit r ${w.sql} GROUP BY 1 ORDER BY 1`,
+    w.params,
+  );
   // Personas (asistentes) y RIT separadas entre Codelco y las empresas colaboradoras.
   const porOrigen = await d.query<{ origen: string; rits: number; personas: number }>(
     `SELECT (CASE WHEN r.eecc = '' OR UPPER(r.eecc) LIKE 'CODELCO%' THEN 'CODELCO' ELSE 'EECC' END) AS origen,
@@ -340,6 +346,7 @@ export async function estadisticas(f: Filtros) {
       contrato: x.contrato, servicio: x.servicio ?? "", empresa: x.empresa, propia: x.propia ?? "",
       n: Number(x.n), personas: Number(x.personas), gerencia: x.gerencia ?? "", nGer: Number(x.nGer),
     })),
+    porHora: porHora.map((x) => ({ hora: Number(x.hora), n: Number(x.n) })),
     porOrigen: ["CODELCO", "EECC"].map((o) => {
       const x = porOrigen.find((y) => y.origen === o);
       return { origen: o, rits: Number(x?.rits ?? 0), personas: Number(x?.personas ?? 0) };
