@@ -356,6 +356,21 @@ export async function estadisticas(f: Filtros) {
   };
 }
 
+/**
+ * RIT que llegaron hoy, contadas por la hora de envío en Chile.
+ * Es distinto del total con fecha de hoy: la cartilla puede traer otra fecha de turno.
+ */
+export async function enviadasHoy(f: Filtros): Promise<number> {
+  const d = await db();
+  const w = where({ ...f, desde: undefined, hasta: undefined });
+  const [r] = await d.query<{ n: number }>(
+    `SELECT COUNT(*)::int AS n FROM rit r ${w.sql}
+       AND (r.creado_en AT TIME ZONE 'America/Santiago')::date = (now() AT TIME ZONE 'America/Santiago')::date`,
+    w.params,
+  );
+  return Number(r?.n ?? 0);
+}
+
 export async function opcionesFiltro(demo = false) {
   const d = await db();
   const ger = await d.query<{ v: string }>(`SELECT DISTINCT gerencia AS v FROM rit WHERE demo = $1 AND NOT eliminada ORDER BY 1`, [demo]);

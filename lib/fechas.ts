@@ -36,6 +36,14 @@ export function diaCL(offset = 0): string {
   return fmt("iso", { year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(Date.now() + offset * 86400000));
 }
 
+/** Fecha de Chile en ISO (AAAA-MM-DD) para una marca de tiempo. */
+export function fechaISOCL(v: string | number | Date | null | undefined): string {
+  if (!v) return "";
+  const d = aFecha(v);
+  if (Number.isNaN(d.getTime())) return "";
+  return fmt("iso", { year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+}
+
 /** Hora del día (0–23) en Chile, para agrupar. */
 export function horaNumCL(v: string | number | Date | null | undefined): number | null {
   const h = horaCL(v);
