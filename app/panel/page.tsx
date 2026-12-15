@@ -126,7 +126,7 @@ export default async function Panel({ searchParams }: { searchParams: Record<str
         </section>
         <section className="card">
           <h2 className="section-title mb-1">RIT por día de la semana</h2>
-          <p className="mb-3 text-xs text-grafito-medio">Acumulado del período, de lunes a domingo</p>
+          <p className="mb-3 text-xs text-grafito-medio">Promedio de cada día, de lunes a domingo. Abajo, cuántos días de ese tipo trae el período.</p>
           <GraficoSemana datos={st.porDiaSemana} />
         </section>
       </div>
