@@ -7,6 +7,7 @@ import { estadisticas, listarRits, opcionesFiltro, POR_PAGINA } from "@/lib/rit-
 import { filtrosDe, qs } from "@/lib/filtros";
 import { RF_BY_CODE, RF_NA, RF_NA_NOMBRE } from "@/lib/rf";
 import { GraficoDiario, GraficoSemana } from "@/components/GraficoDiario";
+import { GraficoTurno, GraficoPreparacion } from "@/components/GraficoTurno";
 import { limpiarDemoAntigua } from "@/lib/demo";
 import { panelDemoActivo } from "@/lib/ajustes";
 import { SoloAdmin } from "@/components/SoloAdmin";
@@ -141,6 +142,19 @@ export default async function Panel({ searchParams }: { searchParams: Record<str
           <h2 className="section-title mb-1">RIT por día de la semana</h2>
           <p className="mb-3 text-xs text-grafito-medio">Promedio de cada día, de lunes a domingo. Abajo, cuántos días de ese tipo trae el período.</p>
           <GraficoSemana datos={st.porDiaSemana} />
+        </section>
+      </div>
+
+      <div className="mb-5 grid gap-5 lg:grid-cols-[1fr_1.4fr]">
+        <section className="card">
+          <h2 className="section-title mb-1">RIT por turno</h2>
+          <p className="mb-3 text-xs text-grafito-medio">Reparto entre el turno A y el turno B en el período</p>
+          <GraficoTurno datos={st.porTurno} />
+        </section>
+        <section className="card">
+          <h2 className="section-title mb-1">Actividades no preparadas</h2>
+          <p className="mb-3 text-xs text-grafito-medio">Actividades en que se respondió NO a cada ítem de preparación</p>
+          <GraficoPreparacion datos={st.preparacion} actividades={st.actividades} />
         </section>
       </div>
 
