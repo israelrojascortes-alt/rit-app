@@ -2,6 +2,7 @@ import ExcelJS from "exceljs";
 import { filasExport, aportesExport, listarRits } from "@/lib/rit-repo";
 import { filtrosDe } from "@/lib/filtros";
 import { RF_BY_CODE } from "@/lib/rf";
+import { fechaHoraCL } from "@/lib/fechas";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -32,11 +33,11 @@ export async function GET(req: Request) {
   wb.created = new Date();
 
   hoja(wb, "RIT", [
-    { header: "ID RIT", key: "id", width: 8 }, { header: "Fecha", key: "fecha", width: 12 }, { header: "Turno", key: "turno", width: 7 }, { header: "Gerencia", key: "gerencia", width: 16 },
+    { header: "ID RIT", key: "id", width: 8 }, { header: "Fecha", key: "fecha", width: 12 }, { header: "Enviada (hora Chile)", key: "enviada", width: 18 }, { header: "Turno", key: "turno", width: 7 }, { header: "Gerencia", key: "gerencia", width: 16 },
     { header: "Área / Frente", key: "area", width: 26 }, { header: "Supervisor", key: "supervisor", width: 24 }, { header: "N.º asistentes", key: "nAsistentes", width: 11 },
     { header: "EECC", key: "eecc", width: 26 }, { header: "N.º contrato", key: "nContrato", width: 14 }, { header: "RF del turno", key: "rfs", width: 34 },
     { header: "Actividades", key: "actividades", width: 11 }, { header: "Act. no preparadas", key: "noPreparadas", width: 13 },
-  ], res.map((r) => ({ ...r, rfs: r.rfs.join(", ") })), NARANJO);
+  ], res.map((r) => ({ ...r, enviada: fechaHoraCL(r.creadoEn), rfs: r.rfs.join(", ") })), NARANJO);
 
   hoja(wb, "Actividades y análisis", [
     { header: "ID RIT", key: "rit_id", width: 8 }, { header: "Fecha", key: "fecha", width: 12 }, { header: "Gerencia", key: "gerencia", width: 14 },
