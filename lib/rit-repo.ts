@@ -289,8 +289,32 @@ export async function estadisticas(f: Filtros) {
        FROM rit r ${w.sql} GROUP BY 1 ORDER BY 1`,
     w.params,
   );
-  const porEecc = await d.query<{ eecc: string; n: number }>(
-    `SELECT (CASE WHEN r.eecc = '' OR UPPER(r.eecc) LIKE 'CODELCO%' THEN 'CODELCO' ELSE r.eecc END) AS eecc, COUNT(*)::int AS n FROM rit r ${w.sql} GROUP BY 1 ORDER BY n DESC, 1`,
+  // Codelco y las EECC se separan con la misma regla en todo el panel.
+  const EMPRESA = `(CASE WHEN r.eecc = '' OR UPPER(r.eecc) LIKE 'CODELCO%' THEN 'CODELCO' ELSE r.eecc END)`;
+  const porEecc = await d.query<{ eecc: string; n: number; personas: number; gerencia: string; nGer: number }>(
+    `SELECT ${EMPRESA} AS eecc, COUNT(*)::int AS n,
+            COALESCE(SUM(r.n_asistentes), 0)::int AS personas,
+            mode() WITHIN GROUP (ORDER BY r.gerencia) AS gerencia,
+            COUNT(DISTINCT r.gerencia)::int AS "nGer"
+       FROM rit r ${w.sql} GROUP BY 1 ORDER BY n DESC, 1`,
+    w.params,
+  );
+  // Un contrato puede tener varias RIT de la misma empresa; el número lo identifica dentro de su gerencia.
+  const porContrato = await d.query<{ contrato: string; servicio: string; empresa: string; n: number; personas: number; gerencia: string; nGer: number }>(
+    `SELECT COALESCE(NULLIF(TRIM(r.n_contrato), ''), 'Sin N.º de contrato') AS contrato,
+            ${EMPRESA} AS empresa,
+            mode() WITHIN GROUP (ORDER BY r.nombre_contrato) AS servicio,
+            mode() WITHIN GROUP (ORDER BY r.gerencia) AS gerencia,
+            COUNT(DISTINCT r.gerencia)::int AS "nGer",
+            COUNT(*)::int AS n, COALESCE(SUM(r.n_asistentes), 0)::int AS personas
+       FROM rit r ${w.sql} GROUP BY 1, 2 ORDER BY n DESC, 1`,
+    w.params,
+  );
+  // Personas (asistentes) y RIT separadas entre Codelco y las empresas colaboradoras.
+  const porOrigen = await d.query<{ origen: string; rits: number; personas: number }>(
+    `SELECT (CASE WHEN r.eecc = '' OR UPPER(r.eecc) LIKE 'CODELCO%' THEN 'CODELCO' ELSE 'EECC' END) AS origen,
+            COUNT(*)::int AS rits, COALESCE(SUM(r.n_asistentes), 0)::int AS personas
+       FROM rit r ${w.sql} GROUP BY 1`,
     w.params,
   );
   return {
@@ -309,7 +333,15 @@ export async function estadisticas(f: Filtros) {
     porTurno: porTurno.map((x) => ({ turno: String(x.turno ?? "").trim(), n: Number(x.n), dias: Number(x.dias) })),
     rf: rf.map((x) => ({ rf: x.rf, n: Number(x.n) })),
     porGerencia: porGerencia.map((x) => ({ gerencia: x.gerencia, n: Number(x.n) })),
-    porEecc: porEecc.map((x) => ({ eecc: x.eecc, n: Number(x.n) })),
+    porEecc: porEecc.map((x) => ({ eecc: x.eecc, n: Number(x.n), personas: Number(x.personas), gerencia: x.gerencia ?? "", nGer: Number(x.nGer) })),
+    porContrato: porContrato.map((x) => ({
+      contrato: x.contrato, servicio: x.servicio ?? "", empresa: x.empresa,
+      n: Number(x.n), personas: Number(x.personas), gerencia: x.gerencia ?? "", nGer: Number(x.nGer),
+    })),
+    porOrigen: ["CODELCO", "EECC"].map((o) => {
+      const x = porOrigen.find((y) => y.origen === o);
+      return { origen: o, rits: Number(x?.rits ?? 0), personas: Number(x?.personas ?? 0) };
+    }),
     porDia: porDia.map((x) => ({ fecha: x.fecha, n: Number(x.n) })),
     porDiaSemana: porDiaSemana.map((x) => ({ dow: Number(x.dow), n: Number(x.n), dias: Number(x.dias) })),
   };
