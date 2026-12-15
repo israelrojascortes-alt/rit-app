@@ -6,6 +6,7 @@ import { contarPendientes } from "@/lib/solicitudes";
 import { estadisticas, listarRits, opcionesFiltro, POR_PAGINA } from "@/lib/rit-repo";
 import { filtrosDe, qs } from "@/lib/filtros";
 import { RF_BY_CODE, RF_NA, RF_NA_NOMBRE } from "@/lib/rf";
+import { GraficoDiario, GraficoSemana } from "@/components/GraficoDiario";
 import { limpiarDemoAntigua } from "@/lib/demo";
 import { panelDemoActivo } from "@/lib/ajustes";
 import { SoloAdmin } from "@/components/SoloAdmin";
@@ -115,6 +116,19 @@ export default async function Panel({ searchParams }: { searchParams: Record<str
             {k.sub && <p className="text-xs text-grafito-medio">{k.sub}</p>}
           </div>
         ))}
+      </div>
+
+      <div className="mb-5 grid gap-5 lg:grid-cols-[1.6fr_1fr]">
+        <section className="card min-w-0">
+          <h2 className="section-title mb-1">RIT por día</h2>
+          <p className="mb-3 text-xs text-grafito-medio">Una barra por día, con la media del período. Las barras claras están bajo la media.</p>
+          <GraficoDiario datos={st.porDia} />
+        </section>
+        <section className="card">
+          <h2 className="section-title mb-1">RIT por día de la semana</h2>
+          <p className="mb-3 text-xs text-grafito-medio">Acumulado del período, de lunes a domingo</p>
+          <GraficoSemana datos={st.porDiaSemana} />
+        </section>
       </div>
 
       <div className="mb-5 grid gap-5 lg:grid-cols-[1.3fr_1fr]">
