@@ -255,6 +255,16 @@ export async function estadisticas(f: Filtros) {
     `SELECT r.gerencia, COUNT(*)::int AS n FROM rit r ${w.sql} GROUP BY r.gerencia ORDER BY n DESC`,
     w.params,
   );
+  // Serie diaria para el gráfico de control: un punto por día con RIT, en orden cronológico.
+  const porDia = await d.query<{ fecha: string; n: number }>(
+    `SELECT to_char(r.fecha, 'YYYY-MM-DD') AS fecha, COUNT(*)::int AS n FROM rit r ${w.sql} GROUP BY r.fecha ORDER BY r.fecha`,
+    w.params,
+  );
+  // ISODOW: 1 = lunes … 7 = domingo, para mantener el orden de la semana.
+  const porDiaSemana = await d.query<{ dow: number; n: number }>(
+    `SELECT EXTRACT(ISODOW FROM r.fecha)::int AS dow, COUNT(*)::int AS n FROM rit r ${w.sql} GROUP BY 1 ORDER BY 1`,
+    w.params,
+  );
   const porEecc = await d.query<{ eecc: string; n: number }>(
     `SELECT (CASE WHEN r.eecc = '' OR UPPER(r.eecc) LIKE 'CODELCO%' THEN 'CODELCO' ELSE r.eecc END) AS eecc, COUNT(*)::int AS n FROM rit r ${w.sql} GROUP BY 1 ORDER BY n DESC, 1`,
     w.params,
@@ -268,6 +278,8 @@ export async function estadisticas(f: Filtros) {
     rf: rf.map((x) => ({ rf: x.rf, n: Number(x.n) })),
     porGerencia: porGerencia.map((x) => ({ gerencia: x.gerencia, n: Number(x.n) })),
     porEecc: porEecc.map((x) => ({ eecc: x.eecc, n: Number(x.n) })),
+    porDia: porDia.map((x) => ({ fecha: x.fecha, n: Number(x.n) })),
+    porDiaSemana: porDiaSemana.map((x) => ({ dow: Number(x.dow), n: Number(x.n) })),
   };
 }
 
