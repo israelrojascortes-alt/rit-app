@@ -48,15 +48,19 @@ const ddmm = (iso: string) => `${iso.slice(8, 10)}-${iso.slice(5, 7)}`;
 
 /** Viernes que ancla el turno, deducido del rango filtrado. */
 export function viernesAncla(desde?: string, hasta?: string): string {
-  const fin = hasta ?? diaCL();
   if (desde) {
-    // Si el rango contiene un viernes, ese manda.
+    // Si el rango contiene un viernes, ese manda; si no, el viernes anterior al inicio del rango.
+    const fin = hasta ?? diaCL();
     for (let d = desde; d <= fin; d = masDias(d, 1)) if (dow(d) === 5) return d;
+    let d = desde;
+    while (dow(d) !== 5) d = masDias(d, -1);
+    return d;
   }
-  // Si no, el viernes anterior (o igual) al inicio del rango.
-  let d = desde ?? fin;
-  while (dow(d) !== 5) d = masDias(d, -1);
-  return d;
+  // Sin filtro de fechas: el viernes de la semana en curso. El lunes es la excepción,
+  // porque ese día todavía se está cerrando el fin de semana que recién pasó.
+  const hoy = hasta ?? diaCL();
+  const w = dow(hoy);
+  return w === 1 ? masDias(hoy, -3) : masDias(hoy, 5 - (w === 0 ? 7 : w));
 }
 
 export type DiaTurno = { fecha: string; etiqueta: string; aplica: boolean };
