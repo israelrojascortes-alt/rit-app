@@ -72,20 +72,35 @@ export function Proyector({ codigo }: { codigo: string }) {
   const [practica, setPractica] = useState(false);
   useEffect(() => setEnlace(`${window.location.origin}/rit/nueva?vivo=${codigo}`), [codigo]);
 
-  // Consulta el borrador cada ~1 s (más lento si la pestaña no está visible).
+  /**
+   * Consulta el borrador cada 1 s mientras el supervisor está escribiendo y se va espaciando
+   * cuando no pasa nada. Cada consulta es un SELECT en la base, así que una pantalla olvidada
+   * encendida mantenía la base despierta toda la noche: ahí estaba el grueso del consumo.
+   */
+  const espera = (desdeCambio: number, esperando: boolean) => {
+    if (document.hidden) return 15000;
+    if (esperando) return 3000; // nadie ha conectado aún: la pantalla debe reaccionar al conectarse el celular
+    if (desdeCambio < 30000) return 1000; // se está llenando la cartilla
+    if (desdeCambio < 300000) return 3000; // pausa corta dentro de la reunión
+    return 15000; // reunión terminada o pantalla olvidada
+  };
+
   useEffect(() => {
     let activo = true;
     let t: ReturnType<typeof setTimeout>;
+    let ultimoCambio = Date.now();
     const tick = async () => {
+      let esperando = false;
       try {
         const r = await fetch(`/api/vivo/${codigo}?v=${version.current}`, { cache: "no-store" });
-        if (r.status === 404) setEstado("esperando");
+        if (r.status === 404) { esperando = true; setEstado("esperando"); }
         else if (r.ok) {
           const d = await r.json();
           setEstado("conectado");
           setActualizado(d.actualizado);
           setLibre(Boolean(d.libre));
           if (!d.sinCambios) {
+            ultimoCambio = Date.now();
             setPractica(Boolean(d.datos?._prueba));
             version.current = d.version;
             setRit(normalizar(d.datos ?? {}));
@@ -95,12 +110,23 @@ export function Proyector({ codigo }: { codigo: string }) {
       } catch {
         setEstado("sin-red");
       }
-      if (activo) t = setTimeout(tick, document.hidden ? 5000 : 1000);
+      if (activo) t = setTimeout(tick, espera(Date.now() - ultimoCambio, esperando));
     };
+    // Al volver a la pantalla se consulta de inmediato, sin esperar el turno largo.
+    const despertar = () => {
+      if (!activo || document.hidden) return;
+      ultimoCambio = Date.now();
+      clearTimeout(t);
+      tick();
+    };
+    document.addEventListener("visibilitychange", despertar);
+    window.addEventListener("focus", despertar);
     tick();
     const reloj = setInterval(() => setAhora(Date.now()), 1000);
     return () => {
       activo = false;
+      document.removeEventListener("visibilitychange", despertar);
+      window.removeEventListener("focus", despertar);
       clearTimeout(t);
       clearInterval(reloj);
     };
