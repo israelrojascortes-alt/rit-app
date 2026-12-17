@@ -114,8 +114,6 @@ export async function GET(req: Request) {
   wb.creator = "RIT DRT · GSSO";
   wb.created = new Date();
 
-  hojaTurno(wb, turno);
-
   hoja(wb, "RIT", [
     { header: "ID RIT", key: "id", width: 8 }, { header: "Fecha", key: "fecha", width: 12 }, { header: "Enviada (hora Chile)", key: "enviada", width: 18 }, { header: "Turno", key: "turno", width: 7 }, { header: "Gerencia", key: "gerencia", width: 16 },
     { header: "Área / Frente", key: "area", width: 26 }, { header: "Supervisor", key: "supervisor", width: 24 }, { header: "N.º asistentes", key: "nAsistentes", width: 11 },
@@ -145,6 +143,9 @@ export async function GET(req: Request) {
     { header: "ID RIT", key: "rit_id", width: 8 }, { header: "Fecha RIT", key: "fecha", width: 12 }, { header: "Gerencia", key: "gerencia", width: 14 }, { header: "EECC", key: "eecc", width: 24 },
     { header: "Supervisor", key: "supervisor", width: 22 }, { header: "Quién", key: "quien", width: 26 }, { header: "Motivo", key: "motivo", width: 60 },
   ], recon.map((r) => ({ ...r, fecha: f10(r.fecha) })));
+
+  // Va al final, después de Reconocimientos.
+  hojaTurno(wb, turno);
 
   const buf = await wb.xlsx.writeBuffer();
   const nombre = `RIT_DRT_${f.desde ?? "inicio"}_${f.hasta ?? "hoy"}.xlsx`;
