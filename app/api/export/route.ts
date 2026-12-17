@@ -3,6 +3,7 @@ import { filasExport, aportesExport, listarRits } from "@/lib/rit-repo";
 import { filtrosDe } from "@/lib/filtros";
 import { RF_BY_CODE } from "@/lib/rf";
 import { fechaHoraCL } from "@/lib/fechas";
+import { turnoFDS, type TurnoFDS } from "@/lib/turno-fds";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -24,13 +25,96 @@ function hoja(wb: ExcelJS.Workbook, nombre: string, cols: { header: string; key:
   return ws;
 }
 
+
+const GRIS = "FFF3F3F3", LINEA = "FFD9D9D9";
+const borde = (): Partial<ExcelJS.Borders> => ({
+  top: { style: "thin", color: { argb: LINEA } }, left: { style: "thin", color: { argb: LINEA } },
+  bottom: { style: "thin", color: { argb: LINEA } }, right: { style: "thin", color: { argb: LINEA } },
+});
+
+/**
+ * Hoja lista para el «Turno SSO Fin de Semana» del corporativo: mismas columnas y mismo orden
+ * que el bloque 4 de la planilla, para leerla directo o buscar por N.º de contrato.
+ */
+function hojaTurno(wb: ExcelJS.Workbook, t: TurnoFDS) {
+  const ws = wb.addWorksheet("Turno DRT FDS", { views: [{ state: "frozen", xSplit: 5, ySplit: 6 }] });
+  ws.columns = [
+    { width: 6 }, { width: 14 }, { width: 24 }, { width: 30 }, { width: 14 },
+    ...Array.from({ length: 10 }, () => ({ width: 10 })),
+  ];
+
+  ws.mergeCells("A1:O1");
+  const titulo = ws.getCell("A1");
+  titulo.value = "4. RIT POR GERENCIA Y EMPRESA · consolidado por día para el Turno SSO Fin de Semana";
+  titulo.font = { bold: true, size: 12, color: { argb: "FFFFFFFF" } };
+  titulo.fill = { type: "pattern", pattern: "solid", fgColor: { argb: NARANJO } };
+  titulo.alignment = { vertical: "middle" };
+  ws.getRow(1).height = 24;
+
+  ws.getCell("A2").value = "Código del turno";
+  ws.getCell("B2").value = t.codigo;
+  ws.getCell("A3").value = "Días del turno";
+  ws.getCell("B3").value = `${t.primerDia} a ${t.ultimoDia}`;
+  ws.getCell("A4").value = "Generado desde";
+  ws.getCell("B4").value = "Panel GSSO · RIT DRT, según el filtro de fechas. Las columnas en gris no son parte de este turno.";
+  for (const c of ["A2", "A3", "A4"]) ws.getCell(c).font = { bold: true };
+
+  // Fila 5: un par de columnas por día. Fila 6: N.º RIT / Personas.
+  const enc = ws.getRow(5), sub = ws.getRow(6);
+  const fijas = ["N°", "Codelco / EECC", "Gerencia / proceso", "Empresa", "N° contrato"];
+  fijas.forEach((v, i) => {
+    enc.getCell(i + 1).value = v;
+    ws.mergeCells(5, i + 1, 6, i + 1);
+  });
+  t.dias.forEach((d, i) => {
+    const col = 6 + i * 2;
+    ws.mergeCells(5, col, 5, col + 1);
+    enc.getCell(col).value = d.etiqueta;
+    sub.getCell(col).value = "N° RIT";
+    sub.getCell(col + 1).value = "Personas";
+  });
+  for (const fila of [enc, sub]) {
+    fila.height = 26;
+    fila.eachCell((c) => {
+      c.font = { bold: true, color: { argb: "FFFFFFFF" } };
+      c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: GRAFITO } };
+      c.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
+      c.border = borde();
+    });
+  }
+
+  t.filas.forEach((f) => {
+    const r = ws.addRow([
+      f.n, f.tipo, f.proceso, f.empresa, f.contrato,
+      ...f.dias.flatMap((d) => [d.rits, d.personas]),
+    ]);
+    r.eachCell((c, i) => {
+      c.border = borde();
+      if (i > 5) c.alignment = { horizontal: "center" };
+      if (i > 5 && !t.dias[Math.floor((i - 6) / 2)].aplica) c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: GRIS } };
+    });
+    if (f.tipo === "Codelco") r.font = { bold: true };
+  });
+
+  const tot = ws.addRow(["", "TOTAL DRT", "", "", "", ...t.totales.flatMap((x) => [x.rits, x.personas])]);
+  tot.font = { bold: true };
+  tot.eachCell((c, i) => {
+    c.border = borde();
+    c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: GRIS } };
+    if (i > 5) c.alignment = { horizontal: "center" };
+  });
+  return ws;
+}
+
 export async function GET(req: Request) {
   const f = filtrosDe(new URL(req.url).searchParams);
-  const [det, { aportes, recon }, res] = await Promise.all([filasExport(f), aportesExport(f), listarRits(f, 100000)]);
+  const [det, { aportes, recon }, res, turno] = await Promise.all([filasExport(f), aportesExport(f), listarRits(f, 100000), turnoFDS(f)]);
 
   const wb = new ExcelJS.Workbook();
   wb.creator = "RIT DRT · GSSO";
   wb.created = new Date();
+
+  hojaTurno(wb, turno);
 
   hoja(wb, "RIT", [
     { header: "ID RIT", key: "id", width: 8 }, { header: "Fecha", key: "fecha", width: 12 }, { header: "Enviada (hora Chile)", key: "enviada", width: 18 }, { header: "Turno", key: "turno", width: 7 }, { header: "Gerencia", key: "gerencia", width: 16 },
